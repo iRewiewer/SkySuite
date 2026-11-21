@@ -9,11 +9,10 @@ namespace Rainkeeper.Editor
 {
     public static class RainkeeperBuild
     {
-        [MenuItem("Rainkeeper/Create or rebuild scene")]
+        [MenuItem("Rainkeeper/Create starter scene")]
         public static void CreateScene()
         {
-            SkyProjectBuilder.CreateScene("Rainkeeper", typeof(RainkeeperGame));
-            PrepareScene(true);
+            if (SkyProjectBuilder.CreateScene("Rainkeeper", typeof(RainkeeperGame))) PrepareScene(true);
         }
 
         [MenuItem("Rainkeeper/Build Windows player")]
@@ -39,27 +38,28 @@ namespace Rainkeeper.Editor
                     Debug.LogWarning("Rainkeeper cloud mesh is not Read/Write Enabled: " + AssetDatabase.GetAssetPath(model) +
                         ". Enable it in the model Inspector if runtime mesh selection needs it; building does not reimport your art.");
             }
-            bool changed=false;
-            if(!game.GardenIslandModel)
-            {
-                var island=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Cloudreach/Art/Models/GardenIsland.fbx");
-                if(!island)throw new InvalidOperationException("Assign a garden island model to RainkeeperGame; the default GardenIsland model is missing");
-                var serialized=new SerializedObject(game);
-                serialized.FindProperty(nameof(RainkeeperGame.GardenIslandModel)).objectReferenceValue=island;
-                serialized.ApplyModifiedPropertiesWithoutUndo();changed=true;
-            }
             if(applyDefaultPresentation)
             {
-                // Only explicit scene creation applies the starter presentation.
+                game.GardenLocations = new[]
+                {
+                    CreateGardenLocation(game, "Fern garden", new Vector3(-2.7f, -1.65f, 6.9f), 2.3f),
+                    CreateGardenLocation(game, "Blossom garden", new Vector3(0.1f, -0.65f, 9.2f), 2.4f),
+                    CreateGardenLocation(game, "Sunrise garden", new Vector3(3.05f, -1.12f, 7.55f), 2.27f)
+                };
                 game.Input.Head.clearFlags=CameraClearFlags.SolidColor;
                 game.Input.Head.backgroundColor=new Color(0.43f,0.69f,0.78f,1);
-                RenderSettings.fog=false;changed=true;
-            }
-            if(changed)
-            {
+                RenderSettings.fog=false;
                 EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
                 EditorSceneManager.SaveScene(SceneManager.GetActiveScene());
             }
+        }
+
+        static RainkeeperGame.GardenLocation CreateGardenLocation(RainkeeperGame game, string name, Vector3 headOffset, float cloudHeight)
+        {
+            var centre = new GameObject(name).transform;
+            centre.SetParent(game.transform, false);
+            centre.position = game.Input.Head.transform.position + headOffset;
+            return new RainkeeperGame.GardenLocation { Centre = centre, CloudHeight = cloudHeight };
         }
     }
 }

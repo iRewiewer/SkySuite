@@ -14,4 +14,4 @@ Run Builds/Windows/Play Desktop.cmd or Play VR.cmd. Desktop left-click selects b
 
 No extended test suite was run. Visual quality, gameplay feel, sustained performance and physical headset behaviour remain for manual review.
 
-The technician API is still awaited. SkyOperatorBridge provides a local command boundary; see Operator-controls.md.
+The technician API is still awaited. SkyOperatorBridge provides a local command boundary. See the shared [operator controls](../../Operator-controls.md).

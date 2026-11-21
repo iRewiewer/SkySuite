@@ -1,12 +1,14 @@
 """Read-only FBX round-trip verification. Writes an evidence JSON beside source art."""
 from pathlib import Path
+from runpy import run_path
 import bpy
 import json
 import math
 from mathutils import Vector
 
-ROOT=Path(__file__).resolve().parents[1]
-manifest=json.loads((ROOT/'SourceArt'/'asset_manifest.json').read_text(encoding='utf-8'))
+SOURCE = Path(__file__).resolve().parent
+ROOT = run_path(str(SOURCE / 'project_paths.py'))['PROJECT']
+manifest=json.loads((SOURCE/'asset_manifest.json').read_text(encoding='utf-8'))
 checks=[]
 for asset in manifest['assets']:
     bpy.ops.object.select_all(action='SELECT')
@@ -29,7 +31,7 @@ for asset in manifest['assets']:
            'roundtrip_dimensions_blender_xyz_m':actual,'expected_dimensions_blender_xyz_m':expected}
     checks.append(check)
     assert dimensions_ok and names_ok and materials_ok and finite,check
-report={'blender_version':bpy.app.version_string,'status':'Passed','checks':checks,
+report={'project':ROOT.name,'blender_version':bpy.app.version_string,'status':'Passed','checks':checks,
         'scope':'Blender FBX reimport verified geometry, dimensions, names and material slots; Unity scene imports require separate validation.'}
-(ROOT/'SourceArt'/'validation.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
+(SOURCE/'validation.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
 print('CLOUDREACH_FBX_ROUNDTRIP_PASSED')

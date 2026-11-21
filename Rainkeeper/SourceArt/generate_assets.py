@@ -4,13 +4,14 @@ Run with Blender 4.4.3:
   blender --background --python SourceArt/generate_assets.py
 """
 from pathlib import Path
+from runpy import run_path
 import bpy
 import math
 import random
 from mathutils import Vector
 
-ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / 'SourceArt'
+SOURCE = Path(__file__).resolve().parent
+ROOT = run_path(str(SOURCE / 'project_paths.py'))['PROJECT']
 OUTPUT = ROOT / 'Assets' / 'Cloudreach' / 'Art' / 'Models'
 SOURCE.mkdir(parents=True, exist_ok=True)
 OUTPUT.mkdir(parents=True, exist_ok=True)

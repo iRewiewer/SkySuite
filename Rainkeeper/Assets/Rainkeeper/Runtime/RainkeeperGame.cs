@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Cloudreach;
 using SkySuite;
@@ -16,10 +17,8 @@ namespace Rainkeeper
         [Min(1f)] public float CloudSpacing = 5.2f;
         [Range(0.3f, 2f)] public float TimingHalfWidth = 1.05f;
         [Range(1f, 5f)] public float RainDuration = 2.8f;
-        [Header("Garden landscape")]
-        [Tooltip("Bare grass-and-rock island. Garden plots never contain built-in trees.")]
-        public GameObject GardenIslandModel;
-        public int SceneryCloudCount => backgroundClouds.Count;
+        [Tooltip("Place each centre at the top of an island in the scene. The cloud lane height is relative to that centre.")]
+        public GardenLocation[] GardenLocations = Array.Empty<GardenLocation>();
         public int CloudCount => flights.Count;
         public int GardenCount => gardens.Count;
         public int WateredCount { get; private set; }
@@ -32,30 +31,15 @@ namespace Rainkeeper
         readonly List<Flight> flights = new List<Flight>();
         readonly List<Garden> gardens = new List<Garden>();
         readonly Dictionary<string, Flight> flightById = new Dictionary<string, Flight>();
-        readonly List<BackgroundCloud> backgroundClouds = new List<BackgroundCloud>();
-        readonly List<FloatingScenery> floatingScenery = new List<FloatingScenery>();
-        readonly List<TreeSway> swayingTrees = new List<TreeSway>();
         Transform world;
         float[] nextCloud;
         int serial, sessionWatered;
 
-        sealed class BackgroundCloud
+        [Serializable]
+        public sealed class GardenLocation
         {
-            public Transform Root;
-            public Vector3 Position;
-            public float Speed, Direction, Edge, Bob, Phase;
-        }
-        sealed class FloatingScenery
-        {
-            public Transform Root;
-            public Vector3 Position;
-            public float Phase, Bob, Sway;
-        }
-        sealed class TreeSway
-        {
-            public Transform Root;
-            public Quaternion Rotation;
-            public float Phase;
+            public Transform Centre;
+            [Min(0.5f)] public float CloudHeight = 2.3f;
         }
         sealed class Flight
         {
@@ -80,15 +64,20 @@ namespace Rainkeeper
 
         protected override void CreateWorld()
         {
-            world = new GameObject("Rainkeeper living world").transform;
-            world.SetParent(WorldFrame, false);
-            if (EnvironmentLayout && EnvironmentLayout.HasHome) EnvironmentLayout.AdoptHome(world);
-            else CreateHome();
-            CreateGarden("Fern garden", new Vector3(-2.7f, -1.65f, 6.9f), 0.65f, 0);
-            CreateGarden("Blossom garden", new Vector3(0.1f, -0.65f, 9.2f), 1.75f, 1);
-            CreateGarden("Sunrise garden", new Vector3(3.05f, -1.12f, 7.55f), 1.15f, 2);
-            if (EnvironmentLayout && EnvironmentLayout.HasScenery) EnvironmentLayout.AdoptScenery(world);
-            else CreateScenery();
+            world = new GameObject("Rainkeeper gameplay").transform;
+            // The gardens stay aligned to the scene when the player's view is recalibrated.
+            world.SetParent(transform, false);
+            if (EnvironmentLayout)
+            {
+                EnvironmentLayout.AdoptHome(WorldFrame);
+                EnvironmentLayout.AdoptScenery(WorldFrame);
+            }
+            foreach (var location in GardenLocations ?? Array.Empty<GardenLocation>())
+            {
+                if (location == null || !location.Centre) continue;
+                Vector3 centre = world.InverseTransformPoint(location.Centre.position);
+                CreateGarden(location.Centre.name, centre, centre.y + location.CloudHeight, gardens.Count);
+            }
             nextCloud = new float[gardens.Count];
             for (int lane = 0; lane < gardens.Count; lane++)
             {
@@ -101,7 +90,6 @@ namespace Rainkeeper
 
         protected override void TickWorld(float delta)
         {
-            TickScenery(delta);
             if (nextCloud == null) return;
             for (int lane = 0; lane < gardens.Count; lane++)
             {
@@ -128,7 +116,7 @@ namespace Rainkeeper
                 flight.InWindow = window;
                 if (window && !flight.Target.Marked) garden.HasCloud = true;
                 flight.Target.Tint(flight.Target.Marked ? Watered : window ? Ready : Ivory);
-                if (flight.X <= RightEdge) continue;
+                if (flight.X <= garden.Centre.x + RightEdge) continue;
                 if (IsPlaying) LogEvent("cloud_departed", new { cloudId = flight.Target.Id, island = flight.Lane, watered = flight.Target.Marked });
                 flightById.Remove(flight.Target.Id);
                 UnregisterTarget(flight.Target);
@@ -194,7 +182,6 @@ namespace Rainkeeper
             { "cloudSpeedMetresPerSecond", CloudSpeed }, { "cloudSpacingMetres", CloudSpacing },
             { "timingHalfWidthMetres", WindowHalfWidth() }, { "wateringWindowSeconds", 2 * WindowHalfWidth() / Mathf.Max(0.01f, CloudSpeed) },
             { "rainDurationSeconds", RainDuration }, { "dwellStartsOnlyWhileGold", true }, { "selectionHitShape", "Visible cloud mesh" },
-            { "sceneryCloudLayers", 3 }, { "sceneryCloudCount", backgroundClouds.Count }, { "gardenModel", GardenIslandModel ? GardenIslandModel.name : "Bare island fallback" },
             { "authoredHome", EnvironmentLayout && EnvironmentLayout.HasHome }, { "authoredScenery", EnvironmentLayout && EnvironmentLayout.HasScenery },
             { "gardenCount", gardens.Count }, { "pointsPerWatering", 10 }, { "growthStages", 3 },
             { "gardensPersistBetweenSessions", true }, { "worldContinuesBehindMenu", true }, { "gardenState", GardenState() }
@@ -216,6 +203,7 @@ namespace Rainkeeper
         void SpawnCloud(int lane, float x)
         {
             var garden = gardens[lane];
+            x += garden.Centre.x;
             var root = new GameObject("Rain cloud " + (++serial));
             root.transform.SetParent(world, false);
             root.transform.localPosition = new Vector3(x, garden.CloudY, garden.Centre.z);
@@ -234,11 +222,10 @@ namespace Rainkeeper
         {
             var garden = new Garden { Name = name, Centre = centre, CloudY = cloudY };
             gardens.Add(garden);
-            // Garden roots stay fixed; every visible plot/plant shares the exact grass plane.
-            var gardenRoot = new GameObject(name + " / grass and garden plots").transform;
+            // Keep the gameplay effects at the scene-authored soil surface.
+            var gardenRoot = new GameObject(name + " / garden plots").transform;
             gardenRoot.SetParent(world, false);
             gardenRoot.localPosition = centre;
-            Island(gardenRoot, Vector3.zero, 2.65f);
             var positions = new[] { new Vector3(-0.55f, 0.027f, 0.1f), new Vector3(0, 0.027f, -0.25f), new Vector3(0.55f, 0.027f, 0.1f) };
             garden.PlantStages = new GameObject[positions.Length][];
             for (int i = 0; i < positions.Length; i++)
@@ -337,189 +324,6 @@ namespace Rainkeeper
             foreach (var plant in garden.PlantStages)
                 for (int stage = 0; stage < plant.Length; stage++) plant[stage].SetActive(stage == garden.Growth);
         }
-        void CreateHome()
-        {
-            // This platform and the player never bob, translate, or follow head rotation.
-            var home = new GameObject("Home island / fixed comfortable footing").transform;
-            home.SetParent(world, false);
-            home.localPosition = new Vector3(0, -1.45f, -0.25f);
-            Island(home, Vector3.zero, 5.6f);
-            Tree(home, new Vector3(-1.75f, 0, -0.65f), 0, 1.85f);
-            Tree(home, new Vector3(1.8f, 0, -0.75f), 2, 1.65f);
-            Tree(home, new Vector3(-0.5f, 0, -1.65f), 4, 1.5f);
-        }
-        void CreateScenery()
-        {
-            // Scenery is arranged in depth rather than one oversized stationary cloud wall.
-            for (int i = 0; i < 8; i++)
-            {
-                float side = i % 2 == 0 ? -1 : 1;
-                int band = i / 2;
-                float width = 3.4f + band * 0.35f;
-                var p = new Vector3(side * (8.7f + band * 3.2f), -1.8f + band % 2 * 1.45f, 15f + band * 6f);
-                var group = new GameObject("Living scenic island " + (i + 1)).transform;
-                group.SetParent(world, false);
-                group.localPosition = p;
-                Island(group, Vector3.zero, width);
-                Tree(group, new Vector3(-width * 0.17f, 0, 0.02f), i, 1.3f + band * 0.2f);
-                if (i % 3 != 0) Tree(group, new Vector3(width * 0.18f, 0, width * 0.10f), i + 2, 1.0f + band * 0.15f);
-                floatingScenery.Add(new FloatingScenery
-                {
-                    Root = group, Position = p, Phase = i * 1.12f,
-                    Bob = 0.045f + band * 0.016f, Sway = 0.22f + band * 0.06f
-                });
-            }
-            // These clouds have no interaction colliders. Their different depths and speeds
-            // produce parallax while the calibrated world itself remains completely stable.
-            CreateCloudLayer(10, 36f, 7.2f, 3.7f, 0.17f, 1f, 0);
-            CreateCloudLayer(9, 23f, 5.6f, 2.5f, 0.24f, -1f, 1);
-            CreateCloudLayer(8, 13.5f, -4.2f, 1.5f, 0.34f, 1f, 2);
-        }
-        void CreateCloudLayer(int count, float depth, float height, float width, float speed, float direction, int layer)
-        {
-            float edge = depth * 1.75f;
-            Color tint = layer == 0 ? new Color(0.77f, 0.86f, 0.89f) :
-                layer == 1 ? new Color(0.85f, 0.91f, 0.93f) : new Color(0.89f, 0.94f, 0.94f);
-            for (int i = 0; i < count; i++)
-            {
-                var position = new Vector3(Mathf.Lerp(-edge, edge, (i + 0.35f) / count),
-                    height + Mathf.Sin(i * 2.17f + layer) * (layer == 2 ? 0.65f : 1.25f),
-                    depth + Mathf.Cos(i * 1.37f) * depth * 0.11f);
-                var cloud = Cloud(world, position, width * (0.78f + i % 3 * 0.14f), i + layer * 3);
-                cloud.name = "Background cloud layer " + layer + " / " + i;
-                TintScenery(cloud, tint);
-                backgroundClouds.Add(new BackgroundCloud
-                {
-                    Root = cloud.transform, Position = position, Edge = edge,
-                    Speed = speed * (0.9f + i % 3 * 0.1f), Direction = direction,
-                    Bob = layer == 2 ? 0.06f : 0.12f, Phase = i * 1.47f + layer
-                });
-            }
-        }
-        void TickScenery(float delta)
-        {
-            foreach (var cloud in backgroundClouds)
-            {
-                if (!cloud.Root) continue;
-                cloud.Position.x += cloud.Speed * cloud.Direction * delta;
-                if (cloud.Position.x > cloud.Edge) cloud.Position.x = -cloud.Edge;
-                else if (cloud.Position.x < -cloud.Edge) cloud.Position.x = cloud.Edge;
-                cloud.Root.localPosition = cloud.Position + Vector3.up * Mathf.Sin(WorldTime * 0.14f + cloud.Phase) * cloud.Bob;
-            }
-            foreach (var island in floatingScenery)
-            {
-                if (!island.Root) continue;
-                island.Root.localPosition = island.Position + Vector3.up * Mathf.Sin(WorldTime * 0.18f + island.Phase) * island.Bob;
-                island.Root.localRotation = Quaternion.Euler(Mathf.Sin(WorldTime * 0.13f + island.Phase) * island.Sway,
-                    0, Mathf.Cos(WorldTime * 0.15f + island.Phase) * island.Sway);
-            }
-            foreach (var tree in swayingTrees)
-            {
-                if (!tree.Root) continue;
-                tree.Root.localRotation = tree.Rotation * Quaternion.Euler(Mathf.Sin(WorldTime * 0.48f + tree.Phase) * 0.65f,
-                    0, Mathf.Cos(WorldTime * 0.39f + tree.Phase) * 0.85f);
-            }
-        }
-        GameObject Island(Transform parent, Vector3 position, float width)
-        {
-            var model = GardenIslandModel ? GardenIslandModel : IslandModel;
-            if (model)
-            {
-                var island = SkyArt.Instantiate(model, parent, position, width);
-                // The fallback forest island has a combined trees renderer. Disable it before
-                // measuring the meadow; canopy bounds must never determine the grass height.
-                foreach (var renderer in island.GetComponentsInChildren<Renderer>())
-                    if (IsTreeRenderer(renderer)) renderer.gameObject.SetActive(false);
-                var grass = GrassBounds(island);
-                if (grass.HasValue)
-                    island.transform.localPosition -= Vector3.up * grass.Value.max.y;
-                else
-                {
-                    // Unknown optional models remain below an explicit flat grass cap.
-                    island.transform.localPosition -= Vector3.up * SkyArt.LocalBounds(island).max.y;
-                    SkyArt.Primitive("Flat meadow fallback", PrimitiveType.Cylinder, parent, position - Vector3.up * 0.018f,
-                        new Vector3(width * 0.94f, 0.018f, width * 0.72f), new Color(0.5f, 0.67f, 0.49f));
-                }
-                return island;
-            }
-            var fallback = new GameObject("Bare floating garden island");
-            fallback.transform.SetParent(parent, false);
-            fallback.transform.localPosition = position;
-            SkyArt.Primitive("Floating rock", PrimitiveType.Sphere, fallback.transform, new Vector3(0, -width * 0.19f, 0),
-                new Vector3(width, width * 0.45f, width * 0.78f), new Color(0.49f, 0.57f, 0.54f));
-            SkyArt.Primitive("Flat island meadow", PrimitiveType.Cylinder, fallback.transform, new Vector3(0, -0.025f, 0),
-                new Vector3(width, 0.025f, width * 0.78f), new Color(0.5f, 0.67f, 0.49f));
-            return fallback;
-        }
-        static bool IsTreeRenderer(Renderer renderer)
-        {
-            string name = renderer.name.ToLowerInvariant();
-            if (name.Contains("tree") || name.Contains("canopy") || name.Contains("foliage") || name.Contains("trunk")) return true;
-            foreach (var material in renderer.sharedMaterials)
-            {
-                if (!material) continue;
-                string materialName = material.name.ToLowerInvariant();
-                if (materialName.Contains("tree") || materialName.Contains("trunk")) return true;
-            }
-            return false;
-        }
-        static Bounds? GrassBounds(GameObject island)
-        {
-            Bounds? result = null;
-            foreach (var renderer in island.GetComponentsInChildren<Renderer>())
-            {
-                if (!renderer.enabled || !renderer.gameObject.activeInHierarchy || IsTreeRenderer(renderer)) continue;
-                bool grass = renderer.name.ToLowerInvariant().Contains("grass") || renderer.name.ToLowerInvariant().Contains("meadow");
-                foreach (var material in renderer.sharedMaterials)
-                    if (material && (material.name.ToLowerInvariant().Contains("grass") || material.name.ToLowerInvariant().Contains("meadow"))) grass = true;
-                if (!grass) continue;
-                var local = renderer.localBounds;
-                for (int corner = 0; corner < 8; corner++)
-                {
-                    var point = local.center + Vector3.Scale(local.extents, new Vector3((corner & 1) == 0 ? -1 : 1,
-                        (corner & 2) == 0 ? -1 : 1, (corner & 4) == 0 ? -1 : 1));
-                    point = island.transform.InverseTransformPoint(renderer.transform.TransformPoint(point));
-                    if (result.HasValue)
-                    {
-                        var value = result.Value;
-                        value.Encapsulate(point);
-                        result = value;
-                    }
-                    else result = new Bounds(point, Vector3.zero);
-                }
-            }
-            return result;
-        }
-        void Tree(Transform parent, Vector3 position, int variant, float height)
-        {
-            var root = new GameObject("Grounded scenic tree " + variant).transform;
-            root.SetParent(parent, false);
-            root.localPosition = position;
-            root.localRotation = Quaternion.Euler(0, variant * 37f, 0);
-            if (TreeModels != null && TreeModels.Length > 0 && TreeModels[variant % TreeModels.Length])
-            {
-                var model = SkyArt.Instantiate(TreeModels[variant % TreeModels.Length], root, Vector3.zero, 1f);
-                var bounds = SkyArt.LocalBounds(model);
-                float factor = height / Mathf.Max(0.05f, bounds.size.y);
-                model.transform.localScale = Vector3.one * factor;
-                model.transform.localPosition = new Vector3(0, -bounds.min.y * factor, 0);
-            }
-            else
-            {
-                SkyArt.Primitive("Tree trunk", PrimitiveType.Cylinder, root, Vector3.up * height * 0.29f,
-                    new Vector3(height * 0.10f, height * 0.29f, height * 0.10f), new Color(0.43f, 0.32f, 0.24f));
-                SkyArt.Primitive("Tree canopy", PrimitiveType.Sphere, root, Vector3.up * height * 0.70f,
-                    new Vector3(height * 0.65f, height * 0.60f, height * 0.65f), new Color(0.35f, 0.57f, 0.43f));
-            }
-            swayingTrees.Add(new TreeSway { Root = root, Rotation = root.localRotation, Phase = variant * 1.13f });
-        }
-        static void TintScenery(GameObject root, Color color)
-        {
-            var block = new MaterialPropertyBlock();
-            block.SetColor("_Color", color);
-            block.SetColor("_BaseColor", color);
-            foreach (var renderer in root.GetComponentsInChildren<Renderer>()) renderer.SetPropertyBlock(block);
-        }
         GameObject Cloud(Transform parent, Vector3 position, float width, int variant)
         {
             if (CloudModels != null && CloudModels.Length > 0 && CloudModels[variant % CloudModels.Length])
@@ -561,6 +365,21 @@ namespace Rainkeeper
         void ShowFeedback(string message)
         {
             LastFeedback = message;
+        }
+
+        void OnDrawGizmosSelected()
+        {
+            if (GardenLocations == null) return;
+            Gizmos.color = new Color(0.62f, 0.81f, 0.76f);
+            foreach (var location in GardenLocations)
+            {
+                if (location == null || !location.Centre) continue;
+                Vector3 centre = location.Centre.position;
+                Vector3 cloud = centre + transform.up * location.CloudHeight;
+                Gizmos.DrawWireSphere(centre, 0.14f);
+                Gizmos.DrawLine(centre, cloud);
+                Gizmos.DrawWireSphere(cloud, 0.08f);
+            }
         }
     }
 }

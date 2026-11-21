@@ -23,8 +23,8 @@ namespace SkySuite
         public CloudreachInput Input;
         [Tooltip("Optional editor-authored environment. A matching layout in this scene is also detected automatically.")]
         public SkyEnvironmentLayout EnvironmentLayout;
-        public GameObject[] CloudModels, TreeModels;
-        public GameObject BedModel, IslandModel, BirdModel, PlantModel;
+        public GameObject[] CloudModels;
+        public GameObject BirdModel, PlantModel;
         public float SessionDuration=180, DwellSeconds=1.5f;
         public int Difficulty;
         public int InputMode=2;

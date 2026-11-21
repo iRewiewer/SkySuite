@@ -10,4 +10,4 @@ Run Builds/Windows/Play Desktop.cmd or Play VR.cmd. Build-result.json and Basic-
 
 No extended test suite was run for this rework. Appearance, audio preference, gameplay feel, sustained performance and physical VR behaviour remain for manual review.
 
-The actual technician API is still awaited. SkyOperatorBridge provides a local command boundary; see Operator-controls.md.
+The actual technician API is still awaited. SkyOperatorBridge provides a local command boundary. See the shared [operator controls](../../Operator-controls.md).

@@ -13,9 +13,11 @@ The three new loops are approximately 3.2 MB each. Noise is generated as a repea
 
 Load by name, for example Resources.Load<AudioClip>("HarpGarden"). Start with AudioSource Loop on, Spatial Blend 0, Pitch 1, Volume around **0.25** for the new choices and **0.08** for the older wind. Keep selection feedback on a separate AudioSource. Final mix and preference decisions belong to listening in the actual game/headset. Codec padding may affect looping, so preserve PCM/uncompressed loading if checking a seam.
 
-Regenerate the new choices from the Cloudreach folder:
+Regenerate the new choices from the Rainkeeper folder.
 
     & 'G:\Blender\4.4\python\bin\python.exe' 'SourceArt\generate_suite_audio.py'
+
+From Skyward, run `python ..\Rainkeeper\SourceArt\generate_suite_audio.py` using Python 3. The working directory selects whether the WAVs go into Rainkeeper or Skyward.
 
 suite_audio_manifest.json records finite samples, peak/RMS levels, format, sample boundary steps, and file hashes. Checks are numerical only; the clips were not presented as real harp performances or natural field recordings.
 

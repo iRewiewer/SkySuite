@@ -1,4 +1,4 @@
-# Cloudreach suite source art
+# Shared Rainkeeper and Skyward source art
 
 Original procedural models created locally with Blender 4.4.3. There are no downloaded models, external textures, or external asset licences.
 
@@ -6,9 +6,15 @@ Cloudreach-assets.blend contains independently editable asset collections. Cloud
 
 ## Current generator
 
-Run from this repository project folder:
+Run the generator from the Rainkeeper project folder.
 
     & 'G:\Blender\blender.exe' --background --python 'SourceArt\generate_suite_assets.py'
+
+To export into Skyward, run the shared generator from the Skyward project folder.
+
+    & 'G:\Blender\blender.exe' --background --python '..\Rainkeeper\SourceArt\generate_suite_assets.py'
+
+The working directory selects the Unity project that receives the FBXs. The editable Blender file, previews, and asset manifest are shared here.
 
 The suite generator uses the primitive/export helpers in generate_assets.py, preserves the legacy target/chair/island, and creates the five new clouds, five trees, true cloud bed, bird, and flower. Run **generate_suite_assets.py** for the current art; the older generator recreates the superseded conventional bed.
 
@@ -50,10 +56,10 @@ GardenIsland is the tree-free gameplay island. Its GardenIslandGrass mesh is a c
 
 ## Minimal export check
 
-verify_assets.py can reimport the exported files and compare finite geometry, bounds, mesh names, and material slots:
+`verify_assets.py` reimports the selected project's exports and compares finite geometry, bounds, mesh names, and material slots. From Rainkeeper, run the following command.
 
     & 'G:\Blender\blender.exe' --background --python 'SourceArt\verify_assets.py'
 
-validation.json records that check. This does not establish headset appearance, comfort, or performance. The current catalogue was rendered once to confirm the intended variants exist; visual and feel review remains with the user.
+From Skyward, pass `..\Rainkeeper\SourceArt\verify_assets.py` instead. The shared `validation.json` records the project checked and the reimport results. Review the imported assets separately in Unity.
 
 See AUDIO.md for the original selectable audio loops.

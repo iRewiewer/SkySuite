@@ -9,7 +9,7 @@ namespace Cloudreach.Editor
     {
         public static void UpgradeCloudStream()
         {
-            EditorSceneManager.OpenScene("Assets/Cloudreach/Scenes/Cloudreach.unity");
+            EditorSceneManager.OpenScene(CloudreachBuild.ScenePath);
             var game=Object.FindFirstObjectByType<CloudreachGame>();
             game.FlightIslandPrefab=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Cloudreach/Prefabs/FloatingIsland.prefab");
             if(!game.FlightIslandPrefab)throw new System.InvalidOperationException("Floating island prefab is missing");
@@ -25,10 +25,11 @@ namespace Cloudreach.Editor
             CloudreachBuild.CreateScene();
             CloudreachBuild.DiagnoseArt();
         }
-        [MenuItem("Cloudreach/Run desktop smoke test")]
+        [MenuItem("Cloudreach/Legacy demo/Run desktop smoke test")]
         public static void RunSmoke()
         {
-            EditorSceneManager.OpenScene("Assets/Cloudreach/Scenes/Cloudreach.unity");
+            if (!File.Exists(CloudreachBuild.ScenePath)) CloudreachBuild.CreateScene();
+            else EditorSceneManager.OpenScene(CloudreachBuild.ScenePath);
             var game=Object.FindFirstObjectByType<CloudreachGame>();
             game.Input.ForceDesktop=true;
             SessionState.SetBool("CloudreachSmoke",true);

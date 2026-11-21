@@ -5,6 +5,7 @@ Run with Python 3 or Blender 4.4.3's bundled Python.
 """
 from array import array
 from pathlib import Path
+from runpy import run_path
 import hashlib
 import json
 import math
@@ -12,7 +13,8 @@ import random
 import sys
 import wave
 
-ROOT = Path(__file__).resolve().parents[1]
+SOURCE = Path(__file__).resolve().parent
+ROOT = run_path(str(SOURCE / 'project_paths.py'))['PROJECT']
 OUTPUT = ROOT / 'Assets' / 'Cloudreach' / 'Audio' / 'Resources' / 'CloudreachWind.wav'
 RATE = 44100
 SECONDS = 16
@@ -102,7 +104,7 @@ def verify():
         'recommended_unity_volume': 0.08,
         'scope': 'PCM and loop-boundary analysis only; audio was not played on the device.',
     }
-    (ROOT / 'SourceArt' / 'audio_validation.json').write_text(json.dumps(validation, indent=2), encoding='utf-8')
+    (SOURCE / 'audio_validation.json').write_text(json.dumps(validation, indent=2), encoding='utf-8')
     print(json.dumps(validation, indent=2))
 
 

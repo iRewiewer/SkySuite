@@ -7,6 +7,7 @@ scratch/console logs should be directed to the user-reserved ../tmp directory.
 """
 from array import array
 from pathlib import Path
+from runpy import run_path
 import hashlib
 import json
 import math
@@ -14,7 +15,8 @@ import random
 import sys
 import wave
 
-ROOT=Path(__file__).resolve().parents[1]
+SOURCE = Path(__file__).resolve().parent
+ROOT = run_path(str(SOURCE / 'project_paths.py'))['PROJECT']
 OUTPUT=ROOT/'Assets'/'Cloudreach'/'Audio'/'Resources'
 RATE=22050
 SECONDS=36
@@ -162,5 +164,5 @@ if __name__=='__main__':
         ('GentleStream',stream,'Synthesized flowing-water noise and soft resonant burbles; not a field recording.')]:
         report.append(save(name,generator(),description))
         print('WROTE '+name,flush=True)
-    (ROOT/'SourceArt'/'suite_audio_manifest.json').write_text(json.dumps({'generator':'generate_suite_audio.py','origin':'Original procedural synthesis; no external recordings or compositions.','verification':'Basic finite/peak checks only. Listening and preference review remains with the user.','tracks':report},indent=2),encoding='utf-8')
+    (SOURCE/'suite_audio_manifest.json').write_text(json.dumps({'generator':'generate_suite_audio.py','origin':'Original procedural synthesis; no external recordings or compositions.','verification':'Basic finite/peak checks only. Listening and preference review remains with the user.','tracks':report},indent=2),encoding='utf-8')
     print('CLOUDREACH_SUITE_AUDIO_COMPLETE',flush=True)

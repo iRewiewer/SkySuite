@@ -9,11 +9,10 @@ namespace Skyward.Editor
 {
     public static class SkywardBuild
     {
-        [MenuItem("Skyward/Create playable scene")]
+        [MenuItem("Skyward/Create starter scene")]
         public static void CreateScene()
         {
-            SkyProjectBuilder.CreateScene("Skyward", typeof(SkywardGame));
-            PrepareScene(true);
+            if(SkyProjectBuilder.CreateScene("Skyward", typeof(SkywardGame)))PrepareScene(true);
         }
 
         [MenuItem("Skyward/Build Windows player")]
@@ -31,13 +30,6 @@ namespace Skyward.Editor
             var game=UnityEngine.Object.FindFirstObjectByType<SkywardGame>();
             if(!game || !game.Input || !game.Input.Head)throw new InvalidOperationException("Skyward rig is missing");
             bool changed=false;
-            if(!game.BareIslandModel)
-            {
-                var island=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Cloudreach/Art/Models/GardenIsland.fbx");
-                if(!island)throw new InvalidOperationException("The bare grass-and-rock island model is missing");
-                game.BareIslandModel=island;
-                changed=true;
-            }
             if(defaultStyling)
             {
                 game.Input.Head.clearFlags=CameraClearFlags.SolidColor;

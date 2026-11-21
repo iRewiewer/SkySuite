@@ -11,7 +11,7 @@ namespace Cloudreach.Experience
     public sealed class CloudreachExperience : SkyGameBase
     {
         public override string GameTitle=>"Cloudreach";
-        public override string GameDescription=>"Rest on your cloud bed. Mark passing clouds with your head reticle or controller trigger.";
+        public override string GameDescription=>"Settle into your resting position. Mark passing clouds with your head reticle or controller trigger.";
         public override bool LyingOnly=>true;
         public override CloudPosture DefaultPosture=>CloudPosture.LyingDown;
         public override CloudreachOptions CloudOptions=>cloudOptions;
@@ -24,7 +24,7 @@ namespace Cloudreach.Experience
         [Min(1)] public float SkyHalfHeight=3.8f;
         readonly CloudreachOptions cloudOptions=new CloudreachOptions();
         readonly List<PassingCloud> clouds=new List<PassingCloud>();
-        Transform bedGarden,sky;
+        Transform environmentAnchor,sky;
         TMP_Text scoreText;
         int nextCloudIndex,lastDisplayedScore=-1;
         sealed class PassingCloud
@@ -40,7 +40,7 @@ namespace Cloudreach.Experience
             sky=new GameObject("Passing sky").transform;sky.SetParent(WorldFrame,false);
             // The fixed calibrated frame is the resting view; clouds traverse its +Z sky plane.
             for(int i=0;i<cloudOptions.Count;i++)CreateCloud(true);
-            CreateSurroundings();
+            AttachAuthoredEnvironment();
             CreatePlayerScore();
         }
         void CreateCloud(bool prewarm)
@@ -61,53 +61,21 @@ namespace Cloudreach.Experience
             PresentCloud(cloud);
             clouds.Add(cloud);
         }
-        void CreateSurroundings()
+        void AttachAuthoredEnvironment()
         {
-            // Bed and trees remain physically upright while the sky frame may face upward.
-            var ground=new GameObject("Cloud bed garden").transform;ground.SetParent(WorldFrame,false);
-            bedGarden=ground;
-            ground.rotation=Quaternion.Euler(0,Input.Head.transform.eulerAngles.y,0);
-            ground.position=Input.Head.transform.position-new Vector3(0,0.68f,0);
-            if(EnvironmentLayout && EnvironmentLayout.HasHome)EnvironmentLayout.AdoptHome(ground);
-            else CreateDefaultHome(ground);
-            if(EnvironmentLayout && EnvironmentLayout.HasScenery)EnvironmentLayout.AdoptScenery(ground);
-            else CreateDefaultScenery(ground);
-        }
-        void CreateDefaultHome(Transform ground)
-        {
-            var island=SkyArt.Instantiate(IslandModel,ground,new Vector3(0,-1.15f,0.4f),11);
-            island.transform.localPosition-=Vector3.up*SkyArt.LocalBounds(island).max.y;
-            island.name="Home island beneath cloud bed";
-            var bed=SkyArt.Instantiate(BedModel,ground,new Vector3(0,-0.12f,0.65f),2.4f);
-            bed.name="Actual cloud raft bed / cloud pillows and blanket";
-            // Trees frame the sky with space left open directly above the resting head.
-            for(int i=0;i<10;i++)
-            {
-                float angle=(i/10f)*Mathf.PI*2;
-                Vector3 position=new Vector3(Mathf.Sin(angle)*4.2f,1.7f,Mathf.Cos(angle)*4.2f);
-                var tree=TreeModels!=null && TreeModels.Length>0?TreeModels[i%TreeModels.Length]:null;
-                var item=SkyArt.Instantiate(tree,ground,position,1.6f+(i%3)*0.2f);item.name="Peripheral tree "+(i+1);
-                var bounds=SkyArt.LocalBounds(item);float factor=(3.6f+(i%3)*0.5f)/Mathf.Max(0.1f,bounds.size.y);
-                item.transform.localScale=Vector3.one*factor;
-                item.transform.localPosition=new Vector3(position.x,-1.15f-bounds.min.y*factor,position.z);
-                item.transform.localRotation=Quaternion.Euler(0,i*37,0);
-            }
-        }
-        void CreateDefaultScenery(Transform ground)
-        {
-            for(int i=0;i<8;i++)
-            {
-                float angle=i/8f*Mathf.PI*2;
-                var mountain=SkyArt.Instantiate(IslandModel,ground,new Vector3(Mathf.Sin(angle)*25,-2.4f+(i%3),Mathf.Cos(angle)*25),10+i%3*2);
-                mountain.name="Distant floating mountain "+i;
-                mountain.transform.localRotation=Quaternion.Euler(0,i*29,0);
-            }
+            if(!EnvironmentLayout || (!EnvironmentLayout.HasHome && !EnvironmentLayout.HasScenery))return;
+            // An explicitly prepared layout can follow recalibration while staying upright.
+            environmentAnchor=new GameObject("Calibrated environment anchor").transform;
+            environmentAnchor.SetParent(WorldFrame,false);
+            WorldRecalibrated();
+            EnvironmentLayout.AdoptHome(environmentAnchor);
+            EnvironmentLayout.AdoptScenery(environmentAnchor);
         }
         protected override void WorldRecalibrated()
         {
-            if(!bedGarden)return;
-            bedGarden.rotation=Quaternion.Euler(0,Input.Head.transform.eulerAngles.y,0);
-            bedGarden.position=Input.Head.transform.position-new Vector3(0,0.68f,0);
+            if(!environmentAnchor)return;
+            environmentAnchor.rotation=Quaternion.Euler(0,Input.Head.transform.eulerAngles.y,0);
+            environmentAnchor.position=Input.Head.transform.position-new Vector3(0,0.68f,0);
         }
         protected override void TickWorld(float delta)
         {
@@ -259,7 +227,7 @@ namespace Cloudreach.Experience
         }
         public override Dictionary<string,object> AdditionalSettings()=>new Dictionary<string,object>
         {
-            {"CloudCount",CloudCount},{"CloudVariants",CloudModels?.Length??0},{"TreeVariants",TreeModels?.Length??0},
+            {"CloudCount",CloudCount},{"CloudVariants",CloudModels?.Length??0},
             {"CloudSpeedMetresPerSecond",cloudOptions.Speed},{"CloudSizeMultiplier",cloudOptions.Size},
             {"CloudTint",cloudOptions.Tint},{"CloudSourceDirection",cloudOptions.Direction},{"ShowPlayerScore",cloudOptions.ShowPlayerScore},
             {"SkyHalfWidthMetres",SkyHalfWidth},{"SkyHalfHeightMetres",SkyHalfHeight},{"AllCloudsSelectable",true},

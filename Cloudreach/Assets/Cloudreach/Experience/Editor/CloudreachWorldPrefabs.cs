@@ -56,7 +56,7 @@ namespace Cloudreach.Experience.Editor
             homeIsland.name="Home island beneath cloud bed";
             homeIsland.transform.localPosition-=Vector3.up*SkyArt.LocalBounds(homeIsland).max.y;
             SkyWorldPrefabUtility.Add(bed,home.transform,new Vector3(0,-0.12f,0.65f));
-            // Match the current runtime garden, while keeping each tree as an editable prefab instance.
+            // Arrange the example garden as editable prefab instances.
             for(int i=0;i<10;i++)
             {
                 float angle=i/10f*Mathf.PI*2;

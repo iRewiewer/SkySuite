@@ -26,7 +26,7 @@ internal static class SelfTests
             Require(!json.RootElement.TryGetProperty("ascentEnabled", out _) && settings.Fields("Skyward").ContainsKey("ascentEnabled"), "Ascent must only be sent for Skyward.");
             return Task.CompletedTask;
         });
-        await Check("Build discovery checks complete exact-name Unity folders", () =>
+        await Check("Build discovery finds packaged and relocated repository builds", () =>
         {
             string root = Path.Combine(Path.GetTempPath(), "SkySuiteLauncher-tests-" + Guid.NewGuid().ToString("N"));
             try
@@ -38,6 +38,20 @@ internal static class SelfTests
                 Directory.CreateDirectory(Path.Combine(folder, "Cloudreach_Data"));
                 Require(GameLocator.Find("Cloudreach", null, root) == executable, "Packaged build was not discovered.");
                 Require(!GameLocator.IsGameBuild(Path.Combine(folder, "UnityCrashHandler64.exe"), "Cloudreach", out _), "A different executable was accepted.");
+
+                string suiteRoot = Path.Combine(root, "Moved SkySuite");
+                string launcherOutput = Path.Combine(suiteRoot, "SkySuiteLauncher", "dist");
+                Directory.CreateDirectory(launcherOutput);
+                foreach (string game in GameLocator.Games)
+                {
+                    string build = Path.Combine(suiteRoot, game, "Builds", "Windows");
+                    Directory.CreateDirectory(Path.Combine(build, game + "_Data"));
+                    string player = Path.Combine(build, game + ".exe");
+                    File.WriteAllText(player, "test fixture");
+                    File.WriteAllText(Path.Combine(build, "UnityPlayer.dll"), "test fixture");
+                    string oldPath = Path.Combine(root, "Former SkySuite", game, "Builds", "Windows", game + ".exe");
+                    Require(GameLocator.Find(game, oldPath, launcherOutput) == player, game + " was not discovered in the relocated repository.");
+                }
             }
             finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
             return Task.CompletedTask;

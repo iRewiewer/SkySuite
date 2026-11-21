@@ -16,8 +16,14 @@ namespace SkySuite.Editor
 {
     public static class SkyProjectBuilder
     {
-        public static void CreateScene(string title,Type gameType)
+        public static bool CreateScene(string title,Type gameType)
         {
+            string path=ScenePath(title);
+            if(File.Exists(path))
+            {
+                Debug.Log("Open the existing scene at "+path+" to edit it.");
+                return false;
+            }
             Configure(title);
             CloudreachXRSetup.Configure();
             Directory.CreateDirectory("Assets/"+title+"/Scenes");
@@ -26,16 +32,32 @@ namespace SkySuite.Editor
             var game=(SkyGameBase)new GameObject(title+" / persistent experience").AddComponent(gameType);
             game.Input=rig;
             rig.SetDesktopPosture(game.DefaultPosture);
+            CreatePlayerPreview(rig);
             game.CloudModels=Enumerable.Range(1,5).Select(i=>Model("Cloud"+i.ToString("00"))).ToArray();
-            game.TreeModels=Enumerable.Range(1,5).Select(i=>Model("Tree"+i.ToString("00"))).ToArray();
-            game.BedModel=Model("CloudBed");game.IslandModel=Model("FloatingIsland");game.BirdModel=Model("Bird");game.PlantModel=Model("Plant01");
-            if(game.CloudModels.Any(model=>!model) || game.TreeModels.Any(model=>!model) || !game.IslandModel)throw new InvalidOperationException("Required authored model variant is missing");
+            game.BirdModel=Model("Bird");game.PlantModel=Model("Plant01");
+            if(game.CloudModels.Any(model=>!model))throw new InvalidOperationException("Required cloud target model variant is missing");
             var bridge=game.gameObject.AddComponent<SkyOperatorBridge>();bridge.Game=game;
             Lighting();
-            string path=ScenePath(title);
             EditorSceneManager.SaveScene(scene,path);EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(path,true)};
             AssetDatabase.SaveAssets();
             Debug.Log("SKYSUITE_SCENE_CREATED "+path);
+            return true;
+        }
+        static void CreatePlayerPreview(CloudreachInput rig)
+        {
+            Transform head=rig.Head.transform;
+            float height=head.localPosition.y;
+            var preview=GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            preview.name="Player Preview (top = head)";
+            preview.tag="EditorOnly";
+            preview.transform.SetParent(head.parent,false);
+            preview.transform.localPosition=head.localPosition-Vector3.up*(height/2);
+            preview.transform.localScale=new Vector3(.45f,height/2,.45f);
+            UnityEngine.Object.DestroyImmediate(preview.GetComponent<Collider>());
+            var renderer=preview.GetComponent<MeshRenderer>();
+            renderer.shadowCastingMode=ShadowCastingMode.Off;
+            renderer.receiveShadows=false;
+            preview.AddComponent<SkyPlayerPreview>();
         }
         public static void BuildWindows(string title,Type gameType)
         {

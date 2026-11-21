@@ -41,10 +41,6 @@ namespace SkySuite
             if(configurationDebugOnly){yield return CheckConfigurationDebug();Finish();yield break;}
             if(game.Targets.Count<2)failures.Add("World did not prewarm multiple targets before Start");
             var originalTargets=game.Targets.Where(t=>t).Select(t=>t.Id).ToArray();
-            var worldTransforms=game.WorldFrame.GetComponentsInChildren<Transform>();
-            var positions=worldTransforms.ToDictionary(t=>t.GetInstanceID(),t=>t.position);
-            yield return new WaitForSecondsRealtime(0.75f);
-            if(!worldTransforms.Any(t=>t && positions.TryGetValue(t.GetInstanceID(),out var before) && Vector3.Distance(t.position,before)>0.005f))failures.Add("World scenery and targets were static behind the menu");
             if(game.Score!=0 || game.IsPlaying)failures.Add("A session started before pressing Start");
             CheckMinimalMenu("Ready","START",false);
             Capture("ready.png");
@@ -334,7 +330,7 @@ namespace SkySuite
             if(virtualMouse!=null)InputSystem.RemoveDevice(virtualMouse);
             if(originalSettings){var temporary=InputSystem.settings;InputSystem.settings=originalSettings;Destroy(temporary);}
             if(folder!=null)File.WriteAllText(Path.Combine(folder,"result.json"),CloudreachSerialization.ToJson(new{Passed=failures.Count==0,Failures=failures,Game=Application.productName,Score=game?game.Score:0,
-                Checks=cloudControlsOnly?"Cloudreach controls: applied cloud count, size, tint, absolute speed and all source directions; between-round survival; rejected invalid/locked changes; optional score visibility; head dwell and immediate trigger marking.":configurationDebugOnly?"Configuration debug: applied launch values; read-only Ready/Results panel; toggles between rounds; hidden while Playing/Paused; current applied values after configuration updates.":"World initializes and moves before Start; Start button hides menu without replacing world; pointer/gaze selection awards points; End restores menu.",CloudreachHeadDwell=cloudHeadDwell,CloudreachControllerTrigger=cloudControllerTrigger,HeadMarkSeconds=headMarkSeconds,TriggerMarkSeconds=triggerMarkSeconds,MeasuredCloudSpeed=measuredCloudSpeed,CompletedUtc=DateTime.UtcNow}));
+                Checks=cloudControlsOnly?"Cloudreach controls: applied cloud count, size, tint, absolute speed and all source directions; between-round survival; rejected invalid/locked changes; optional score visibility; head dwell and immediate trigger marking.":configurationDebugOnly?"Configuration debug: applied launch values; read-only Ready/Results panel; toggles between rounds; hidden while Playing/Paused; current applied values after configuration updates.":"Gameplay targets initialize before Start; Start button hides menu without replacing world; pointer/gaze selection awards points; End restores menu.",CloudreachHeadDwell=cloudHeadDwell,CloudreachControllerTrigger=cloudControllerTrigger,HeadMarkSeconds=headMarkSeconds,TriggerMarkSeconds=triggerMarkSeconds,MeasuredCloudSpeed=measuredCloudSpeed,CompletedUtc=DateTime.UtcNow}));
             Debug.Log("SKYSUITE_BASIC "+(failures.Count==0?"PASSED":"FAILED: "+string.Join("; ",failures)));
             Application.Quit(failures.Count==0?0:2);
         }

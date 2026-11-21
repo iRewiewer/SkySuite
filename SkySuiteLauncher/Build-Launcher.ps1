@@ -1,8 +1,11 @@
 param([switch]$CaptureUi,[switch]$FontStress,[string]$OutputDirectory)
 $ErrorActionPreference='Stop'
 $taskRoot=$PSScriptRoot
-$taskDist=if($OutputDirectory){[IO.Path]::GetFullPath((Join-Path $taskRoot $OutputDirectory))}else{Join-Path $taskRoot 'dist'}
-$taskRunning=@(Get-Process -Name 'SkySuite Launcher' -ErrorAction SilentlyContinue)
+$taskDist=Join-Path $taskRoot 'dist'
+if($OutputDirectory){
+    if([IO.Path]::IsPathRooted($OutputDirectory)){$taskDist=[IO.Path]::GetFullPath($OutputDirectory)}
+    else{$taskDist=[IO.Path]::GetFullPath((Join-Path $taskRoot $OutputDirectory))}
+}
 function Test-LauncherOutputLocked([string]$TaskDirectory){
     $taskFile=Join-Path $TaskDirectory 'SkySuite Launcher.exe'
     if(-not(Test-Path -LiteralPath $taskFile)){return $false}
@@ -14,17 +17,20 @@ function Test-LauncherOutputLocked([string]$TaskDirectory){
         return $false
     }catch [IO.IOException]{return $true}catch [UnauthorizedAccessException]{return $true}
 }
-if(((-not $OutputDirectory) -and $taskRunning.Count -gt 0) -or (Test-LauncherOutputLocked $taskDist)){
+if(Test-LauncherOutputLocked $taskDist){
     # Never replace or close a launcher that the user is currently operating.
     $taskDist=Join-Path $taskRoot 'dist-next'
-    $taskNextExecutable=Join-Path $taskDist 'SkySuite Launcher.exe'
-    if((Test-LauncherOutputLocked $taskDist) -or ($taskRunning | Where-Object {-not $_.Path -or $_.Path -ieq $taskNextExecutable})){
+    if(Test-LauncherOutputLocked $taskDist){
         $taskDist=Join-Path $taskRoot ('dist-next-'+(Get-Date -Format 'yyyyMMdd-HHmmss'))
     }
-    Write-Output "A launcher is running or its output is locked. Publishing separately to $taskDist"
+    Write-Output "The launcher output is locked. Publishing separately to $taskDist"
 }
-& dotnet publish (Join-Path $taskRoot 'SkySuiteLauncher.csproj') -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=10.0.12 -p:NuGetAudit=false --ignore-failed-sources -o $taskDist
-if($LASTEXITCODE -ne 0){throw 'Launcher publish failed.'}
+Push-Location -LiteralPath $taskRoot
+try {
+    & dotnet publish SkySuiteLauncher.csproj -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=10.0.12 -p:NuGetAudit=false --ignore-failed-sources -o $taskDist
+    if($LASTEXITCODE -ne 0){throw 'Launcher publish failed.'}
+}
+finally { Pop-Location }
 $taskExecutable=Join-Path $taskDist 'SkySuite Launcher.exe'
 $taskTest=Start-Process -FilePath $taskExecutable -ArgumentList '--self-test' -WorkingDirectory $taskRoot -WindowStyle Hidden -PassThru -Wait
 if($taskTest.ExitCode -ne 0){throw "Launcher self-tests failed. See $taskDist\self-test-results.json"}

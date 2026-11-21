@@ -8,7 +8,11 @@ The [expanded prefab palette](Expanded-prefabs.md) adds 51 more options, includi
 new clouds, trees, birds, island shapes and three editable grassy Terrains. Browse
 them with **SkySuite > World building > Open expanded prefab gallery**.
 
-Open the existing `Assets/Skyward/Scenes/Skyward.unity` scene for level design.
+Open the main scene at `Assets/Skyward/Scenes/Skyward.unity` for level design.
+Move the **OpenXR origin** to reposition the rig. The top of **Player Preview
+(top = head)** marks the Main Camera's default head height. The cylinder
+disappears in Play Mode.
+Drag prefabs directly into the scene and build around those references.
 
 Use **Skyward > World building > Build prefab library** to create missing assets in
 `Assets/Skyward/Prefabs/WorldBuilding`. Existing prefabs and the gallery scene are
@@ -25,45 +29,41 @@ It is a palette preview; use the playable Skyward scene to test the game.
 
 ## Place an environment
 
-Use **Skyward > World building > Add environment to current scene** to insert the
-complete `Skyward Environment` prefab. Edit its scene instance or open the prefab
-to rearrange its islands, trees, plants and clouds. Save the scene after editing.
+Use **Skyward > World building > Add environment to current scene** if you want the
+editable `Skyward Environment` prefab as a starting point. Edit its scene instance
+or open the prefab to rearrange its islands, trees, plants and clouds.
 
 Its `SkyEnvironmentLayout` component has two parts:
 
 - **Home** contains the player's decorative platform, trees and plants. At runtime
-  it joins the calibrated player frame and travels with the home platform during
-  the optional ascent.
+  it joins the player frame and travels with the player during the optional ascent.
 - **Scenery** contains background islands and clouds. It joins the scenery frame
   and follows the same height presentation as the gameplay tiers. This distinction
   also applies when ascent is disabled and scenery moves to bring the next tier
   into view.
 
-Positions are authored relative to the calibrated head origin, in Unity metres.
-The starter home surface is 1.4 metres below that origin. Keep the two part roots
-and their component references when editing. Place background decoration beneath
-Scenery and home decoration beneath Home. Their local arrangements are retained
-when Play begins and when the view is recalibrated.
+Keep both part roots and their component references when editing. Place background
+decoration beneath Scenery and home decoration beneath Home. Ordinary objects
+outside the layout stay where you place them during ascent.
 
 Assign the layout to the game's `EnvironmentLayout` field explicitly when using
 multiple layouts in a scene. A unique matching Skyward layout in the same scene
-can also be detected automatically. An unassigned Home or Scenery reference keeps
-the procedural fallback for that part.
+can also be detected automatically. You can author the scene without adding a layout.
 
-## Gameplay remains procedural
+## Place the gameplay birds
 
-The authored environment replaces home decoration and background decoration.
-Skyward still creates the tier gardens, gameplay perches, interactive birds,
-eligibility rings and progression lights. Bird discovery, scoring, refresh flights
-and ascent keep their existing behaviour. Adding a bird decoration does not create
-another gameplay bird.
+Play creates the interactive birds, eligibility rings and progression lights. It
+uses your scene for the landscape, vegetation, clouds and perches. Select **Skyward /
+persistent experience** to see the gameplay bird positions as mint wire spheres in
+the Scene view. These positions are set relative to the head and repeat at each
+level's height until you assign your own.
 
-Palette pieces and assembled authored decoration are static. Add an animation to
-an authored piece when motion is wanted. The procedural fallback retains its
-existing cloud drift, tree sway and floating-island motion.
+To position a specific bird, put an empty GameObject at the spot where its feet
+should go and drag its Transform into **Bird Spawns** on the `SkywardGame`
+component. Enter the first tier's birds in order, then the second tier's, and so on.
+Empty entries use the default positions. For perches that should follow the birds
+when ascent is disabled, place their prefabs and spawn points beneath **Scenery**.
+Use the decorative bird prefab for birds that are part of the landscape.
 
-**Create playable scene** replaces scene contents. Normal **Build Windows player**
-uses the existing scene and retains custom environment references, an assigned
-island model, camera background and fog settings. Default styling is applied when
-creating a new playable scene; the default island is assigned only if its model
-reference is missing.
+**Create starter scene** creates the main scene when it is missing. **Build Windows
+player** uses your saved scene and its camera and fog settings.

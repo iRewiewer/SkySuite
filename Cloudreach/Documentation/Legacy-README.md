@@ -1,11 +1,13 @@
-# Cloudreach
+# Cloudreach legacy demo
+
+For the current playable scene and prefab library, see [Cloudreach world building](../Assets/Cloudreach/World-building.md). The workflows below cover the older prototype in its separate demo scene.
 
 A Unity PC VR university prototype: point at clouds from a comfortable resting view, select with one controller's trigger or dwell, and export a local session record. **Lying down is the primary mode**; seated and standing profiles are also provided. Medical staff can give the intended forearm/arm movement instructions. The game accepts valid pointing selections without enforcing controller displacement or measuring anatomical arm motion.
 
 ## Open and run
 
 1. Open this folder in **Unity 6000.3.5f2**. Let the pinned packages import and the scripts compile.
-2. Open `Assets/Cloudreach/Scenes/Cloudreach.unity`. If rebuilding the generated scene, use **Cloudreach → Create scene**. This reconstructs the scene and its generated assets; preserve manual edits before using it.
+2. Use **Cloudreach → Legacy demo → Create scene** to generate `Assets/Cloudreach/Scenes/Cloudreach Legacy Demo.unity` and its assets.
 3. For an explicit desktop test, select the `CloudreachInput` component on the XR origin and enable **Force Desktop**, then enter Play Mode. The Windows player's equivalent is `--desktop`.
 4. Choose posture, difficulty, selection method, and hand on the session panel. Click **Calibrate & Begin**, or press **Space**. Start captures the current head position and full orientation. **C** updates the ready-state calibration between sessions.
 5. Point at clouds and click, hold the pointer on a cloud for dwell selection, or use both. **Esc** ends the session. Results and report status appear on the panel.
@@ -18,14 +20,14 @@ The initial 5 September build passed **12 core tests, Editor and standalone desk
 
 ## Windows player and OpenXR
 
-Use **Cloudreach → Build Windows player** to build the main scene to `Builds/Windows/Cloudreach.exe`. A Windows 64-bit Unity build module is required. Keep the executable and its companion data/runtime files together.
+Use **Cloudreach → Legacy demo → Build Windows player** to build the demo to `Builds/LegacyWindows/Cloudreach.exe`. A Windows 64-bit Unity build module is required. Keep the executable and its companion data/runtime files together.
 
-A tested Windows build is included in `Builds/Windows/`. Double-click **Play Desktop.cmd** in that folder to try it without a headset. The shipped player passed the automated desktop scenario; physical Quest validation is still outstanding.
+After building, double-click **Play Desktop.cmd** in `Builds/LegacyWindows/` to try it without a headset.
 
 Launch desktop simulation from PowerShell in the project folder:
 
 ```powershell
-& '.\Builds\Windows\Cloudreach.exe' --desktop
+& '.\Builds\LegacyWindows\Cloudreach.exe' --desktop
 ```
 
 For PC VR, connect the Quest 2 to the development PC and select the intended PC OpenXR runtime before launching the player without `--desktop`. **SteamVR is the required validation route**; the Meta/Oculus PC OpenXR runtime is the additional route. They are alternative active runtimes for the same Windows executable. Record the connection method and active runtime used for each test.
@@ -123,10 +125,10 @@ Important scene references are serialized: input rig/camera, HUD, independent sp
 
 Open **Window → General → Test Runner** and run the Cloudreach **EditMode** tests. They cover full-pose calibration, zone transforms, settings resolution/copies, scoring, deadline precedence, late callbacks, continuous dwell, bounded telemetry, and export formatting.
 
-The optional **Cloudreach → Run desktop smoke test** opens the main scene, enables desktop simulation, and enters Play Mode for an automated scenario through the real pointer/physics/session/report paths. It exercises trigger, dwell, expiration, deadline cancellation, frozen results, stable calibration, and all posture/difficulty combinations. Evidence is written under `TestResults/Smoke/`. The built player accepts the same opt-in scenario:
+**Cloudreach → Legacy demo → Run desktop smoke test** opens the demo scene, enables desktop simulation, and enters Play Mode for an automated scenario through the pointer, physics, session, and report paths. It exercises trigger, dwell, expiration, deadline cancellation, frozen results, stable calibration, and all posture/difficulty combinations. Evidence is written under `TestResults/Smoke/`. The built demo accepts the same opt-in scenario:
 
 ```powershell
-& '.\Builds\Windows\Cloudreach.exe' --desktop --cloudreach-smoke
+& '.\Builds\LegacyWindows\Cloudreach.exe' --desktop --cloudreach-smoke
 ```
 
 The smoke run uses synthetic inputs and short sessions, and writes screenshots, report samples, and `smoke-result.json`. It exits Play Mode or quits the player when finished. In the player, its `TestResults/Smoke/` directory is next to the executable. Inspect both the result file and rendered captures; a desktop pass does not establish headset comfort, bindings, or VR frame performance. Record those separately in the validation document.

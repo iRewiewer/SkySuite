@@ -1,5 +1,11 @@
 # Cloudreach world building
 
+Open `Assets/Cloudreach/Scenes/Cloudreach.unity` to edit the playable scene. The top of **Player Preview (top = head)** lines up with the **Main Camera** at the default desktop resting height. Move the **OpenXR origin** to reposition the rig. In VR the headset supplies the tracked head pose. The preview disappears when you press Play.
+
+Drag pieces from `Assets/Cloudreach/Prefabs/WorldBuilding` into the scene root or your own scenery group and arrange them around the player. Scene objects placed this way keep their positions when Play starts or the player recalibrates.
+
+The scene starts with the XR rig, light, and game controls. Add the bed, islands, trees, and any other scenery yourself. The passing clouds are interactive targets and still spawn at runtime along with the in-game interface.
+
 The [nature model palette](Prefabs/WorldBuilding/Nature/README.md) adds 54 plants,
 rocks and woodland props. Open it with **SkySuite > World building > Open nature
 prefab gallery**.
@@ -14,12 +20,12 @@ Open the current Cloudreach scene, then choose **Cloudreach > World building > A
 
 You can also drag the complete environment prefab into the scene. Edit its `Home` and `Scenery` children, add more pieces, or replace them with your own meshes. Assign the layout component to the experience's **Environment Layout** field. A unique matching Cloudreach layout in the same scene is also found automatically. Keep one complete layout per game scene to avoid ambiguity.
 
-`Home` replaces the generated bed, home island and surrounding trees. `Scenery` replaces the eight distant floating islands. Either part can be omitted to keep that part's generated fallback. An assigned empty part deliberately supplies no objects. Decorative cloud prefabs are scenery only; they do not move, score or become selectable targets. The passing clouds and player score remain runtime gameplay.
+Use `Home` for the bed and nearby scenery and `Scenery` for distant objects. Either group can be empty. Decorative cloud prefabs are visual pieces. The passing clouds and player score remain runtime gameplay.
 
 Author child positions and rotations relative to the layout's upright origin. At runtime both parts move beneath a calibrated anchor positioned 0.68 metres below the player's head, facing the head's horizontal direction. Their local transforms are preserved. The environment stays upright even when the lying player's calibrated cloud plane faces upward. **Calibrate view** moves the whole environment to the new resting position and direction; it preserves your arrangement and the current world. Leave the complete layout root at position zero, identity rotation and scale one; place and rotate its children to arrange the environment.
 
-The pieces use metres and preserve the imported FBX axis correction on a visual child. Rotate or scale the prefab wrapper, rather than resetting the visual child's imported rotation. The library adds no scoring components or physics colliders to decorative pieces.
+The pieces use metres and preserve the imported FBX axis correction on a visual child. Rotate or scale the prefab wrapper to preserve the model's imported orientation. Decorative meshes have no gameplay colliders. The editable terrains retain their terrain colliders.
 
-Use **Cloudreach > Persistent world > Build Windows** or `Tools/Build-Game.ps1 -Task Build` after saving. These build the existing scene. **Create current scene**, the older **Cloudreach > Create scene**, and `-Task Author` recreate the scene and can discard manual scene composition. The old authoring action also regenerates legacy prefabs; it is separate from this world-building library.
+Use **Cloudreach > Persistent world > Build Windows** or `Tools/Build-Game.ps1 -Task Build` to build the saved scene. **Create starter scene** and `-Task Author` can restore the starter if the main scene is missing. The legacy demo tools write a separate scene.
 
 To customize a generated piece, create a prefab variant or duplicate it. Rebuilding this library only creates missing assets; it does not update or overwrite existing prefabs. Delete only a library asset you intentionally want regenerated, keeping its dependent layouts and your changes in mind.

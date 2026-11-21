@@ -26,12 +26,11 @@ do not count towards Skyward discovery.
 
 ## Place decoration
 
-Open the existing Skyward gameplay scene. Drag decorative prefabs from the
-Project window into the existing environment's **Home** or **Scenery** children,
-then save the scene. Home travels with the player platform; Scenery follows the
-height presentation of the gameplay tiers. See [World-building.md](World-building.md)
-for the calibrated origin and ascent behaviour. Runtime tier gardens, perches,
-interactive birds and progression lights keep their existing behaviour.
+Open the main Skyward scene and drag decorative prefabs from the Project window
+into the scene. For objects that should move during a tier transition, add a layout
+and use its **Home** or **Scenery** children. Home travels with the player; Scenery
+follows the gameplay tiers. See [World-building.md](World-building.md) for placing
+interactive birds and their perches.
 
 ## Grassy fields
 

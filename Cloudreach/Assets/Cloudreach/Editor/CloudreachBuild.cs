@@ -16,10 +16,11 @@ using Object = UnityEngine.Object;
 
 namespace Cloudreach.Editor
 {
-    /// <summary>Reproducible authoring entry points. BuildWindows preserves an existing authored scene.</summary>
+    /// <summary>Authoring entry points for the separate legacy prototype.</summary>
     public static class CloudreachBuild
     {
-        public const string ScenePath = "Assets/Cloudreach/Scenes/Cloudreach.unity";
+        public const string ScenePath = "Assets/Cloudreach/Scenes/Cloudreach Legacy Demo.unity";
+        const string BuildFolder = "Builds/LegacyWindows";
         const string Root = "Assets/Cloudreach";
         const string Materials = Root + "/Art/Materials";
         const string Prefabs = Root + "/Prefabs";
@@ -48,7 +49,7 @@ namespace Cloudreach.Editor
             { "FloatingIsland", new Vector3(7.555203f, 4.800f, 5.776995f) }
         };
 
-        [MenuItem("Cloudreach/Create scene")]
+        [MenuItem("Cloudreach/Legacy demo/Create scene")]
         public static void CreateScene()
         {
             EnsureFolders();
@@ -116,13 +117,12 @@ namespace Cloudreach.Editor
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
             ValidateScene(game);
             Debug.Log("CLOUDREACH_SCENE_CREATED " + ScenePath + " | default=LyingDown | target width=1m before gameplay scale | pose telemetry=20Hz");
         }
 
-        [MenuItem("Cloudreach/Build Windows player")]
+        [MenuItem("Cloudreach/Legacy demo/Build Windows player")]
         public static void BuildWindows()
         {
             if (!File.Exists(ScenePath)) CreateScene();
@@ -130,11 +130,11 @@ namespace Cloudreach.Editor
             EnsureRuntimeShaders();
             AssetDatabase.SaveAssets();
             CloudreachOpenXRValidation.ValidateWindows();
-            Directory.CreateDirectory("Builds/Windows");
+            Directory.CreateDirectory(BuildFolder);
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },
-                locationPathName = "Builds/Windows/Cloudreach.exe",
+                locationPathName = BuildFolder + "/Cloudreach.exe",
                 target = BuildTarget.StandaloneWindows64,
                 options = BuildOptions.None
             });
@@ -152,8 +152,8 @@ namespace Cloudreach.Editor
             File.WriteAllText("Logs/windows-build-summary.json", JsonUtility.ToJson(summary, true));
             if (report.summary.result != BuildResult.Succeeded)
                 throw new InvalidOperationException("Cloudreach Windows build failed: " + report.summary.result);
-            File.WriteAllText("Builds/Windows/Play Desktop.cmd", "@echo off\r\nstart \"\" \"%~dp0Cloudreach.exe\" --desktop\r\n");
-            Debug.Log("CLOUDREACH_WINDOWS_BUILD_SUCCEEDED " + Path.GetFullPath("Builds/Windows/Cloudreach.exe"));
+            File.WriteAllText(BuildFolder + "/Play Desktop.cmd", "@echo off\r\nstart \"\" \"%~dp0Cloudreach.exe\" --desktop\r\n");
+            Debug.Log("CLOUDREACH_WINDOWS_BUILD_SUCCEEDED " + Path.GetFullPath(BuildFolder + "/Cloudreach.exe"));
         }
 
         static void EnsureFolders()
@@ -376,7 +376,7 @@ namespace Cloudreach.Editor
             return instance;
         }
 
-        [MenuItem("Cloudreach/Diagnose imported art")]
+        [MenuItem("Cloudreach/Legacy demo/Diagnose imported art")]
         public static void DiagnoseArt()
         {
             var data = new ArtDiagnostics();

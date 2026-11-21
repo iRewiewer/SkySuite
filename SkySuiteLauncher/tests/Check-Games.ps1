@@ -188,7 +188,8 @@ foreach ($name in $Games) {
     try {
         Assert-Check ([IO.File]::Exists($executable)) "Built executable is missing: $executable"
         $config = @{
-            durationSeconds = 120; dwellSeconds = 1.7; difficulty = 2; inputMode = 0; leftController = $true
+            durationSeconds = 120; dwellSeconds = 1.7; inputMode = 0; leftController = $true
+            difficulty = $(if ($name -eq 'Cloudreach') { 0 } else { 2 })
             posture = $(if ($name -eq 'Cloudreach') { 'LyingDown' } else { 'Standing' })
             audioChoice = 4; audioVolume = 0.13
         }
@@ -237,7 +238,7 @@ foreach ($name in $Games) {
         $entry.reports += $firstReport.JsonPath
 
         # A valid field preceding an invalid field must not partially mutate settings.
-        Assert-ConfigureRejected $context $config @{ difficulty = 1; durationSeconds = -1 }
+        Assert-ConfigureRejected $context $config @{ dwellSeconds = 2; durationSeconds = -1 }
         $next = @{
             durationSeconds = 75; dwellSeconds = 1.2; difficulty = 0; inputMode = 1; leftController = $false
             posture = $(if ($name -eq 'Cloudreach') { 'LyingDown' } else { 'Seated' })
