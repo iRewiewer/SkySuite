@@ -1,0 +1,124 @@
+{
+  "Passed": true,
+  "Failures": [],
+  "Report": "C:\\Users\\iRewiewer\\Desktop\\school\\Cloudreach\\Builds\\Windows\\TestResults\\Smoke\\Reports\\20260910_113707_c3d90bf39019483eb640c7d801e69eca\\report.html",
+  "Schema": "1.1",
+  "Clouds": 4,
+  "Statistics": {
+    "SelectedCount": 2,
+    "ExpiredCount": 1,
+    "MissedCount": 1,
+    "CancelledCount": 1,
+    "ActiveCount": 0,
+    "TotalSpawned": 4,
+    "TriggerSelections": 1,
+    "DwellSelections": 1,
+    "AccuracyPercent": 66.66666666666667,
+    "AverageTimeToSelection": 0.2684241500000013,
+    "FastestTimeToSelection": 0.03644290000000083,
+    "SlowestTimeToSelection": 0.5004054000000018,
+    "AverageTimeToFirstTarget": 0.01759475000000066,
+    "ElapsedTime": 18.0,
+    "RemainingTime": 0.0,
+    "TotalTargetingTime": 0.5016588000000013,
+    "SelectionTiming": {
+      "Count": 2,
+      "Mean": 0.2684241500000013,
+      "Minimum": 0.03644290000000083,
+      "Maximum": 0.5004054000000018
+    },
+    "TriggerTiming": {
+      "Count": 1,
+      "Mean": 0.03644290000000083,
+      "Minimum": 0.03644290000000083,
+      "Maximum": 0.03644290000000083
+    },
+    "DwellTiming": {
+      "Count": 1,
+      "Mean": 0.5004054000000018,
+      "Minimum": 0.5004054000000018,
+      "Maximum": 0.5004054000000018
+    },
+    "AcquisitionTiming": {
+      "Count": 2,
+      "Mean": 0.01759475000000066,
+      "Minimum": 0.0003910000000004743,
+      "Maximum": 0.03479850000000084
+    },
+    "ByZone": {
+      "LeftLow": {
+        "SelectedCount": 0,
+        "ExpiredCount": 0,
+        "CancelledCount": 0,
+        "ActiveCount": 0,
+        "TotalSpawned": 0,
+        "AccuracyPercent": null
+      },
+      "CenterLow": {
+        "SelectedCount": 0,
+        "ExpiredCount": 0,
+        "CancelledCount": 0,
+        "ActiveCount": 0,
+        "TotalSpawned": 0,
+        "AccuracyPercent": null
+      },
+      "RightLow": {
+        "SelectedCount": 0,
+        "ExpiredCount": 0,
+        "CancelledCount": 0,
+        "ActiveCount": 0,
+        "TotalSpawned": 0,
+        "AccuracyPercent": null
+      },
+      "LeftMid": {
+        "SelectedCount": 0,
+        "ExpiredCount": 0,
+        "CancelledCount": 0,
+        "ActiveCount": 0,
+        "TotalSpawned": 0,
+        "AccuracyPercent": null
+      },
+      "CenterMid": {
+        "SelectedCount": 0,
+        "ExpiredCount": 0,
+        "CancelledCount": 0,
+        "ActiveCount": 0,
+        "TotalSpawned": 0,
+        "AccuracyPercent": null
+      },
+      "RightMid": {
+        "SelectedCount": 1,
+        "ExpiredCount": 0,
+        "CancelledCount": 1,
+        "ActiveCount": 0,
+        "TotalSpawned": 2,
+        "AccuracyPercent": 100.0
+      },
+      "LeftHigh": {
+        "SelectedCount": 0,
+        "ExpiredCount": 1,
+        "CancelledCount": 0,
+        "ActiveCount": 0,
+        "TotalSpawned": 1,
+        "AccuracyPercent": 0.0
+      },
+      "CenterHigh": {
+        "SelectedCount": 0,
+        "ExpiredCount": 0,
+        "CancelledCount": 0,
+        "ActiveCount": 0,
+        "TotalSpawned": 0,
+        "AccuracyPercent": null
+      },
+      "RightHigh": {
+        "SelectedCount": 1,
+        "ExpiredCount": 0,
+        "CancelledCount": 0,
+        "ActiveCount": 0,
+        "TotalSpawned": 1,
+        "AccuracyPercent": 100.0
+      }
+    }
+  },
+  "Checks": "JSON/CSV outcomes and flight metadata agree; selectable entry follows separate 3-second approach."
+}

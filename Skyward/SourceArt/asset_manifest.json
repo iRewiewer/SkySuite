@@ -1,0 +1,680 @@
+{
+  "generator": "generate_suite_assets.py",
+  "blender_version": "4.4.3",
+  "units": "meters",
+  "fbx_forward": "-Z",
+  "fbx_up": "Y",
+  "source_note": "Source catalogue roots staged for editing; FBX exported at zero root position.",
+  "unity_import_note": "Preserve FBX imported root rotation (typically 270 degrees X). Do not reset root rotation. Blender XYZ dimensions map to Unity XZY.",
+  "assets": [
+    {
+      "name": "CloudTarget",
+      "meshes": [
+        {
+          "name": "CloudTargetSurface",
+          "materials": [
+            "CR_CloudWarmIvory"
+          ],
+          "vertices": 1332,
+          "triangles": 2640
+        }
+      ],
+      "blender_dimensions_xyz_m": [
+        0.6000000834465027,
+        0.2460000365972519,
+        0.3439999967813492
+      ],
+      "unity_dimensions_xyz_m": [
+        0.6000000834465027,
+        0.3439999967813492,
+        0.2460000365972519
+      ],
+      "blender_bounds_min": [
+        -0.30000007152557373,
+        -0.12300003319978714,
+        -0.1720000058412552
+      ],
+      "blender_bounds_max": [
+        0.30000001192092896,
+        0.12300000339746475,
+        0.171999990940094
+      ]
+    },
+    {
+      "name": "CloudChair",
+      "meshes": [
+        {
+          "name": "ChairSeatCushion",
+          "materials": [
+            "CR_ChairSoftTeal"
+          ],
+          "vertices": 96,
+          "triangles": 188
+        },
+        {
+          "name": "ChairBackCushion",
+          "materials": [
+            "CR_ChairSoftTeal"
+          ],
+          "vertices": 96,
+          "triangles": 188
+        },
+        {
+          "name": "ChairWoodFrame",
+          "materials": [
+            "CR_PaleWood"
+          ],
+          "vertices": 432,
+          "triangles": 828
+        }
+      ],
+      "blender_dimensions_xyz_m": [
+        0.6412000060081482,
+        0.5536077618598938,
+        0.9817587733268738
+      ],
+      "unity_dimensions_xyz_m": [
+        0.6412000060081482,
+        0.9817587733268738,
+        0.5536077618598938
+      ],
+      "blender_bounds_min": [
+        -0.3206000030040741,
+        -0.25999999046325684,
+        0.0
+      ],
+      "blender_bounds_max": [
+        0.3206000030040741,
+        0.29360777139663696,
+        0.9817587733268738
+      ]
+    },
+    {
+      "name": "FloatingIsland",
+      "meshes": [
+        {
+          "name": "FloatingIslandGrass",
+          "materials": [
+            "CR_GrassSage",
+            "CR_GrassLight"
+          ],
+          "vertices": 16,
+          "triangles": 15
+        },
+        {
+          "name": "FloatingIslandRock",
+          "materials": [
+            "CR_RockWarmSlate",
+            "CR_RockLight",
+            "CR_RockShade"
+          ],
+          "vertices": 46,
+          "triangles": 75
+        },
+        {
+          "name": "FloatingIslandTrees",
+          "materials": [
+            "CR_TreeTrunk",
+            "CR_TreeMint",
+            "CR_TreeSage"
+          ],
+          "vertices": 174,
+          "triangles": 324
+        },
+        {
+          "name": "FloatingIslandStones",
+          "materials": [
+            "CR_RockLight"
+          ],
+          "vertices": 36,
+          "triangles": 60
+        }
+      ],
+      "blender_dimensions_xyz_m": [
+        7.5552027225494385,
+        5.776994466781616,
+        4.799999952316284
+      ],
+      "unity_dimensions_xyz_m": [
+        7.5552027225494385,
+        4.799999952316284,
+        5.776994466781616
+      ],
+      "blender_bounds_min": [
+        -3.8536553382873535,
+        -2.903604745864868,
+        -2.3499999046325684
+      ],
+      "blender_bounds_max": [
+        3.701547384262085,
+        2.873389720916748,
+        2.450000047683716
+      ]
+    },
+    {
+      "name": "Cloud01",
+      "meshes": [
+        {
+          "name": "Cloud01_Surface",
+          "materials": [
+            "CR_CloudWarmCream"
+          ],
+          "vertices": 730,
+          "triangles": 1440
+        }
+      ],
+      "blender_dimensions_xyz_m": [
+        1.0600000023841858,
+        0.42000000178813934,
+        0.6099999994039536
+      ],
+      "unity_dimensions_xyz_m": [
+        1.0600000023841858,
+        0.6099999994039536,
+        0.42000000178813934
+      ],
+      "blender_bounds_min": [
+        -0.5299999713897705,
+        -0.20000000298023224,
+        -0.17999999225139618
+      ],
+      "blender_bounds_max": [
+        0.5300000309944153,
+        0.2199999988079071,
+        0.4300000071525574
+      ]
+    },
+    {
+      "name": "Cloud02",
+      "meshes": [
+        {
+          "name": "Cloud02_Surface",
+          "materials": [
+            "CR_CloudWarmCream"
+          ],
+          "vertices": 730,
+          "triangles": 1440
+        }
+      ],
+      "blender_dimensions_xyz_m": [
+        1.2199999690055847,
+        0.3400000035762787,
+        0.44999998807907104
+      ],
+      "unity_dimensions_xyz_m": [
+        1.2199999690055847,
+        0.44999998807907104,
+        0.3400000035762787
+      ],
+      "blender_bounds_min": [
+        -0.60999995470047,
+        -0.1599999964237213,
+        -0.15000000596046448
+      ],
+      "blender_bounds_max": [
+        0.6100000143051147,
+        0.18000000715255737,
+        0.29999998211860657
+      ]
+    },
+    {
+      "name": "Cloud03",
+      "meshes": [
+        {
+          "name": "Cloud03_Surface",
+          "materials": [
+            "CR_CloudWarmCream"
+          ],
+          "vertices": 730,
+          "triangles": 1440
+        }
+      ],
+      "blender_dimensions_xyz_m": [
+        1.1800000071525574,
+        0.4399999976158142,
+        0.4699999988079071
+      ],
+      "unity_dimensions_xyz_m": [
+        1.1800000071525574,
+        0.4699999988079071,
+        0.4399999976158142
+      ],
+      "blender_bounds_min": [
+        -0.5899999737739563,
+        -0.2199999988079071,
+        -0.16999998688697815
+      ],
+      "blender_bounds_max": [
+        0.5900000333786011,
+        0.2199999988079071,
+        0.30000001192092896
+      ]
+    },
+    {
+      "name": "Cloud04",
+      "meshes": [
+        {
+          "name": "Cloud04_Surface",
+          "materials": [
+            "CR_CloudWarmCream"
+          ],
+          "vertices": 730,
+          "triangles": 1440
+        }
+      ],
+      "blender_dimensions_xyz_m": [
+        1.25,
+        0.3400000035762787,
+        0.41999998688697815
+      ],
+      "unity_dimensions_xyz_m": [
+        1.25,
+        0.41999998688697815,
+        0.3400000035762787
+      ],
+      "blender_bounds_min": [
+        -0.6200000047683716,
+        -0.17000000178813934,
+        -0.1599999964237213
+      ],
+      "blender_bounds_max": [
+        0.6299999952316284,
+        0.17000000178813934,
+        0.25999999046325684
+      ]
+    },
+    {
+      "name": "Cloud05",
+      "meshes": [
+        {
+          "name": "Cloud05_Surface",
+          "materials": [
+            "CR_CloudWarmCream"
+          ],
+          "vertices": 730,
+          "triangles": 1440
+        }
+      ],
+      "blender_dimensions_xyz_m": [
+        1.0699999928474426,
+        0.46000000834465027,
+        0.6799999624490738
+      ],
+      "unity_dimensions_xyz_m": [
+        1.0699999928474426,
+        0.6799999624490738,
+        0.46000000834465027
+      ],
+      "blender_bounds_min": [
+        -0.5299999713897705,
+        -0.23000000417232513,
+        -0.2499999850988388
+      ],
+      "blender_bounds_max": [
+        0.5400000214576721,
+        0.23000000417232513,
+        0.429999977350235
+      ]
+    },
+    {
+      "name": "CloudBed",
+      "meshes": [
+        {
+          "name": "CloudBed_CloudRaftAndBedding",
+          "materials": [
+            "CR_CloudBedPearl",
+            "CR_CloudWarmCream",
+            "CR_CloudBlanketRose",
+            "CR_CloudPillowLavender"
+          ],
+          "vertices": 5760,
+          "triangles": 11344
+        }
+      ],
+      "blender_dimensions_xyz_m": [
+        2.4000000953674316,
+        2.9043400287628174,
+        0.9799999892711639
+      ],
+      "unity_dimensions_xyz_m": [
+        2.4000000953674316,
+        0.9799999892711639,
+        2.9043400287628174
+      ],
+      "blender_bounds_min": [
+        -1.2000000476837158,
+        -1.4521700143814087,
+        0.02000001072883606
+      ],
+      "blender_bounds_max": [
+        1.2000000476837158,
+        1.4521700143814087,
+        1.0
+      ]
+    },
+    {
+      "name": "Tree01",
+      "meshes": [
+        {
+          "name": "Tree01_Broadleaf",
+          "materials": [
+            "CR_TreeTrunk",
+            "CR_TreeMint",
+            "CR_TreeSage"
+          ],
+          "vertices": 256,
+          "triangles": 476
+        }
+      ],
+      "blender_dimensions_xyz_m": [
+        2.5207138061523438,
+        2.070399761199951,
+        3.313000202178955
+      ],
+      "unity_dimensions_xyz_m": [
+        2.5207138061523438,
+        3.313000202178955,
+        2.070399761199951
+      ],
+      "blender_bounds_min": [
+        -1.2608463764190674,
+        -1.0495998859405518,
+        0.0
+      ],
+      "blender_bounds_max": [
+        1.2598674297332764,
+        1.0207998752593994,
+        3.313000202178955
+      ]
+    },
+    {
+      "name": "Tree02",
+      "meshes": [
+        {
+          "name": "Tree02_SlenderBirch",
+          "materials": [
+            "CR_BirchBark",
+            "CR_BirchMarks",
+            "CR_LeafLightGolden",
+            "CR_TreeMint"
+          ],
+          "vertices": 1140,
+          "triangles": 2196
+        }
+      ],
+      "blender_dimensions_xyz_m": [
+        1.2166329622268677,
+        1.0582971572875977,
+        3.632570266723633
+      ],
+      "unity_dimensions_xyz_m": [
+        1.2166329622268677,
+        3.632570266723633,
+        1.0582971572875977
+      ],
+      "blender_bounds_min": [
+        -0.536209762096405,
+        -0.5311269760131836,
+        -0.0025703907012939453
+      ],
+      "blender_bounds_max": [
+        0.6804232001304626,
+        0.5271701812744141,
+        3.629999876022339
+      ]
+    },
+    {
+      "name": "Tree03",
+      "meshes": [
+        {
+          "name": "Tree03_Conifer",
+          "materials": [
+            "CR_TreeTrunk",
+            "CR_ConiferDeepTeal",
+            "CR_ConiferMint"
+          ],
+          "vertices": 136,
+          "triangles": 252
+        }
+      ],
+      "blender_dimensions_xyz_m": [
+        1.8133659362792969,
+        1.8600000143051147,
+        3.4099998474121094
+      ],
+      "unity_dimensions_xyz_m": [
+        1.8133659362792969,
+        3.4099998474121094,
+        1.8600000143051147
+      ],
+      "blender_bounds_min": [
+        -0.9066829681396484,
+        -0.9300000071525574,
+        0.0
+      ],
+      "blender_bounds_max": [
+        0.9066829681396484,
+        0.9300000071525574,
+        3.4099998474121094
+      ]
+    },
+    {
+      "name": "Tree04",
+      "meshes": [
+        {
+          "name": "Tree04_Willow",
+          "materials": [
+            "CR_TreeTrunk",
+            "CR_WillowSoftOlive",
+            "CR_TreeMint"
+          ],
+          "vertices": 646,
+          "triangles": 1204
+        }
+      ],
+      "blender_dimensions_xyz_m": [
+        2.2755287885665894,
+        1.886584758758545,
+        2.948636054992676
+      ],
+      "unity_dimensions_xyz_m": [
+        2.2755287885665894,
+        2.948636054992676,
+        1.886584758758545
+      ],
+      "blender_bounds_min": [
+        -1.1377644538879395,
+        -0.9432923793792725,
+        -0.008635997772216797
+      ],
+      "blender_bounds_max": [
+        1.13776433467865,
+        0.9432923793792725,
+        2.940000057220459
+      ]
+    },
+    {
+      "name": "Tree05",
+      "meshes": [
+        {
+          "name": "Tree05_Blossom",
+          "materials": [
+            "CR_TreeTrunk",
+            "CR_BlossomCream",
+            "CR_BlossomWarmPink"
+          ],
+          "vertices": 744,
+          "triangles": 1404
+        }
+      ],
+      "blender_dimensions_xyz_m": [
+        2.3167762756347656,
+        1.837443232536316,
+        3.0
+      ],
+      "unity_dimensions_xyz_m": [
+        2.3167762756347656,
+        3.0,
+        1.837443232536316
+      ],
+      "blender_bounds_min": [
+        -1.168954849243164,
+        -0.8955837488174438,
+        0.0
+      ],
+      "blender_bounds_max": [
+        1.1478214263916016,
+        0.9418594837188721,
+        3.0
+      ]
+    },
+    {
+      "name": "Bird",
+      "meshes": [
+        {
+          "name": "Bird_BodyAndFace",
+          "materials": [
+            "CR_BirdSunnyGold",
+            "CR_CloudWarmCream",
+            "CR_EyeDeepInk",
+            "CR_BirdBeakHoney",
+            "CR_BirdWarmCoral"
+          ],
+          "vertices": 855,
+          "triangles": 1658
+        },
+        {
+          "name": "Bird_WingLeft",
+          "materials": [
+            "CR_BirdWarmCoral"
+          ],
+          "vertices": 114,
+          "triangles": 224
+        },
+        {
+          "name": "Bird_WingRight",
+          "materials": [
+            "CR_BirdWarmCoral"
+          ],
+          "vertices": 114,
+          "triangles": 224
+        }
+      ],
+      "blender_dimensions_xyz_m": [
+        0.30144745111465454,
+        0.5525646209716797,
+        0.43495579063892365
+      ],
+      "unity_dimensions_xyz_m": [
+        0.30144745111465454,
+        0.43495579063892365,
+        0.5525646209716797
+      ],
+      "blender_bounds_min": [
+        -0.15072372555732727,
+        -0.26749998331069946,
+        0.010044202208518982
+      ],
+      "blender_bounds_max": [
+        0.15072372555732727,
+        0.2850646376609802,
+        0.4449999928474426
+      ]
+    },
+    {
+      "name": "Plant01",
+      "meshes": [
+        {
+          "name": "Plant01_Stem",
+          "materials": [
+            "CR_TreeSage"
+          ],
+          "vertices": 20,
+          "triangles": 36
+        },
+        {
+          "name": "Plant01_Leaves",
+          "materials": [
+            "CR_TreeMint"
+          ],
+          "vertices": 172,
+          "triangles": 336
+        },
+        {
+          "name": "Plant01_Blossom",
+          "materials": [
+            "CR_PlantFlowerLilac",
+            "CR_BirdSunnyGold"
+          ],
+          "vertices": 688,
+          "triangles": 1344
+        }
+      ],
+      "blender_dimensions_xyz_m": [
+        0.4573553204536438,
+        0.3649855852127075,
+        0.5449999570846558
+      ],
+      "unity_dimensions_xyz_m": [
+        0.4573553204536438,
+        0.5449999570846558,
+        0.3649855852127075
+      ],
+      "blender_bounds_min": [
+        -0.2286776602268219,
+        -0.18249279260635376,
+        0.0
+      ],
+      "blender_bounds_max": [
+        0.2286776602268219,
+        0.18249279260635376,
+        0.5449999570846558
+      ]
+    },
+    {
+      "name": "GardenIsland",
+      "meshes": [
+        {
+          "name": "GardenIslandGrass",
+          "materials": [
+            "CR_GrassSage",
+            "CR_GrassLight"
+          ],
+          "vertices": 16,
+          "triangles": 15
+        },
+        {
+          "name": "GardenIslandRock",
+          "materials": [
+            "CR_RockWarmSlate",
+            "CR_RockLight",
+            "CR_RockShade"
+          ],
+          "vertices": 46,
+          "triangles": 75
+        }
+      ],
+      "blender_dimensions_xyz_m": [
+        7.5552027225494385,
+        5.776994466781616,
+        2.4499999061226845
+      ],
+      "unity_dimensions_xyz_m": [
+        7.5552027225494385,
+        2.4499999061226845,
+        5.776994466781616
+      ],
+      "blender_bounds_min": [
+        -3.8536553382873535,
+        -2.903604745864868,
+        -2.3499999046325684
+      ],
+      "blender_bounds_max": [
+        3.701547384262085,
+        2.873389720916748,
+        0.10000000149011612
+      ],
+      "surface_note": "GardenIslandGrass is flat at Blender Z=0.10 / Unity Y=0.10 before runtime scaling. No trees or stones."
+    }
+  ]
+}

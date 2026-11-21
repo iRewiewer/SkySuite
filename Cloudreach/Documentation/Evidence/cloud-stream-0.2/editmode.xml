@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="15" result="Passed" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-09-10 11:34:54Z" end-time="2026-09-10 11:34:54Z" duration="0.4944803">
+  <test-suite type="TestSuite" id="1000" name="Cloudreach" fullname="Cloudreach" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-09-10 11:34:54Z" end-time="2026-09-10 11:34:54Z" duration="0.494480" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1018" name="Cloudreach.EditorTests.dll" fullname="C:/Users/iRewiewer/Desktop/school/Cloudreach/Library/ScriptAssemblies/Cloudreach.EditorTests.dll" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-09-10 11:34:54Z" end-time="2026-09-10 11:34:54Z" duration="0.484436" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="72248" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1019" name="Cloudreach" fullname="Cloudreach" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-09-10 11:34:54Z" end-time="2026-09-10 11:34:54Z" duration="0.483405" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1020" name="Tests" fullname="Cloudreach.Tests" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-09-10 11:34:54Z" end-time="2026-09-10 11:34:54Z" duration="0.482759" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestFixture" id="1001" name="CloudFlightTests" fullname="Cloudreach.Tests.CloudFlightTests" classname="Cloudreach.Tests.CloudFlightTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-09-10 11:34:54Z" end-time="2026-09-10 11:34:54Z" duration="0.279544" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="1003" name="MovingFlightsStayInsideEnabledZonesAndSpeedLimitForTheirWholeLifetime" fullname="Cloudreach.Tests.CloudFlightTests.MovingFlightsStayInsideEnabledZonesAndSpeedLimitForTheirWholeLifetime" methodname="MovingFlightsStayInsideEnabledZonesAndSpeedLimitForTheirWholeLifetime" classname="Cloudreach.Tests.CloudFlightTests" runstate="Runnable" seed="1404188633" result="Passed" start-time="2026-09-10 11:34:54Z" end-time="2026-09-10 11:34:54Z" duration="0.202317" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1002" name="SessionRetainsFlightPlanAndSeparatesApproachFromSelectableTiming" fullname="Cloudreach.Tests.CloudFlightTests.SessionRetainsFlightPlanAndSeparatesApproachFromSelectableTiming" methodname="SessionRetainsFlightPlanAndSeparatesApproachFromSelectableTiming" classname="Cloudreach.Tests.CloudFlightTests" runstate="Runnable" seed="84290347" result="Passed" start-time="2026-09-10 11:34:54Z" end-time="2026-09-10 11:34:54Z" duration="0.062645" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1004" name="ZeroSpeedOverrideRemainsStationary" fullname="Cloudreach.Tests.CloudFlightTests.ZeroSpeedOverrideRemainsStationary" methodname="ZeroSpeedOverrideRemainsStationary" classname="Cloudreach.Tests.CloudFlightTests" runstate="Runnable" seed="106872976" result="Passed" start-time="2026-09-10 11:34:54Z" end-time="2026-09-10 11:34:54Z" duration="0.000411" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+          </test-suite>
+          <test-suite type="TestFixture" id="1005" name="SessionCoreTests" fullname="Cloudreach.Tests.SessionCoreTests" classname="Cloudreach.Tests.SessionCoreTests" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-09-10 11:34:54Z" end-time="2026-09-10 11:34:54Z" duration="0.201346" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="1007" name="AngularZonesUsePositiveUpAndRightWithinResolvedDistance" fullname="Cloudreach.Tests.SessionCoreTests.AngularZonesUsePositiveUpAndRightWithinResolvedDistance" methodname="AngularZonesUsePositiveUpAndRightWithinResolvedDistance" classname="Cloudreach.Tests.SessionCoreTests" runstate="Runnable" seed="1362022743" result="Passed" start-time="2026-09-10 11:34:54Z" end-time="2026-09-10 11:34:54Z" duration="0.000782" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1006" name="CalibrationKeepsFullLyingPoseAndDoesNotFollowChangedInputs" fullname="Cloudreach.Tests.SessionCoreTests.CalibrationKeepsFullLyingPoseAndDoesNotFollowChangedInputs" methodname="CalibrationKeepsFullLyingPoseAndDoesNotFollowChangedInputs" classname="Cloudreach.Tests.SessionCoreTests" runstate="Runnable" seed="1454907191" result="Passed" start-time="2026-09-10 11:34:54Z" end-time="2026-09-10 11:34:54Z" duration="0.001852" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1012" name="CallbackFirstObservedAfterDeadlineIsNeverBackdatedAsExpiry" fullname="Cloudreach.Tests.SessionCoreTests.CallbackFirstObservedAfterDeadlineIsNeverBackdatedAsExpiry" methodname="CallbackFirstObservedAfterDeadlineIsNeverBackdatedAsExpiry" classname="Cloudreach.Tests.SessionCoreTests" runstate="Runnable" seed="892852463" result="Passed" start-time="2026-09-10 11:34:54Z" end-time="2026-09-10 11:34:54Z" duration="0.002833" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1011" name="DeadlineCancelsBeforeExpiryOrSelectionAndLateCallbacksDoNothing" fullname="Cloudreach.Tests.SessionCoreTests.DeadlineCancelsBeforeExpiryOrSelectionAndLateCallbacksDoNothing" methodname="DeadlineCancelsBeforeExpiryOrSelectionAndLateCallbacksDoNothing" classname="Cloudreach.Tests.SessionCoreTests" runstate="Runnable" seed="933687093" result="Passed" start-time="2026-09-10 11:34:54Z" end-time="2026-09-10 11:34:54Z" duration="0.041643" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1014" name="DwellRequiresContinuousHoverAndMissingTimesRemainNull" fullname="Cloudreach.Tests.SessionCoreTests.DwellRequiresContinuousHoverAndMissingTimesRemainNull" methodname="DwellRequiresContinuousHoverAndMissingTimesRemainNull" classname="Cloudreach.Tests.SessionCoreTests" runstate="Runnable" seed="606125676" result="Passed" start-time="2026-09-10 11:34:54Z" end-time="2026-09-10 11:34:54Z" duration="0.001918" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1017" name="ExportedRawPosesRoundTripPresentAndMissingNullableUnityValues" fullname="Cloudreach.Tests.SessionCoreTests.ExportedRawPosesRoundTripPresentAndMissingNullableUnityValues" methodname="ExportedRawPosesRoundTripPresentAndMissingNullableUnityValues" classname="Cloudreach.Tests.SessionCoreTests" runstate="Runnable" seed="239001020" result="Passed" start-time="2026-09-10 11:34:54Z" end-time="2026-09-10 11:34:54Z" duration="0.084807" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1013" name="LifetimePrecedesSelectionDuringRunningSession" fullname="Cloudreach.Tests.SessionCoreTests.LifetimePrecedesSelectionDuringRunningSession" methodname="LifetimePrecedesSelectionDuringRunningSession" classname="Cloudreach.Tests.SessionCoreTests" runstate="Runnable" seed="322490541" result="Passed" start-time="2026-09-10 11:34:54Z" end-time="2026-09-10 11:34:54Z" duration="0.002614" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1008" name="ManualRequestsStayWithinPostureAndEmptyIntersectionsRejectStart" fullname="Cloudreach.Tests.SessionCoreTests.ManualRequestsStayWithinPostureAndEmptyIntersectionsRejectStart" methodname="ManualRequestsStayWithinPostureAndEmptyIntersectionsRejectStart" classname="Cloudreach.Tests.SessionCoreTests" runstate="Runnable" seed="1406670713" result="Passed" start-time="2026-09-10 11:34:54Z" end-time="2026-09-10 11:34:54Z" duration="0.003000" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1015" name="PoseCaptureIsBoundedAndTrackingLossCannotLookLikeValidOrigin" fullname="Cloudreach.Tests.SessionCoreTests.PoseCaptureIsBoundedAndTrackingLossCannotLookLikeValidOrigin" methodname="PoseCaptureIsBoundedAndTrackingLossCannotLookLikeValidOrigin" classname="Cloudreach.Tests.SessionCoreTests" runstate="Runnable" seed="1276451834" result="Passed" start-time="2026-09-10 11:34:54Z" end-time="2026-09-10 11:34:54Z" duration="0.001320" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1016" name="ReportsPreserveNullsEscapeTextAndUseInvariantNumbers" fullname="Cloudreach.Tests.SessionCoreTests.ReportsPreserveNullsEscapeTextAndUseInvariantNumbers" methodname="ReportsPreserveNullsEscapeTextAndUseInvariantNumbers" classname="Cloudreach.Tests.SessionCoreTests" runstate="Runnable" seed="1726977513" result="Passed" start-time="2026-09-10 11:34:54Z" end-time="2026-09-10 11:34:54Z" duration="0.050518" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1009" name="SettingsAndCalibrationAreCopiedAtStart" fullname="Cloudreach.Tests.SessionCoreTests.SettingsAndCalibrationAreCopiedAtStart" methodname="SettingsAndCalibrationAreCopiedAtStart" classname="Cloudreach.Tests.SessionCoreTests" runstate="Runnable" seed="168297957" result="Passed" start-time="2026-09-10 11:34:54Z" end-time="2026-09-10 11:34:54Z" duration="0.002021" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1010" name="SixSelectedTwoExpiredThreeCancelledProduceSeventyFivePercent" fullname="Cloudreach.Tests.SessionCoreTests.SixSelectedTwoExpiredThreeCancelledProduceSeventyFivePercent" methodname="SixSelectedTwoExpiredThreeCancelledProduceSeventyFivePercent" classname="Cloudreach.Tests.SessionCoreTests" runstate="Runnable" seed="37531468" result="Passed" start-time="2026-09-10 11:34:54Z" end-time="2026-09-10 11:34:54Z" duration="0.002948" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[Saving results to: C:\Users\iRewiewer\Desktop\school\Cloudreach\TestResults\editmode.xml
+]]></output>
+            </test-case>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

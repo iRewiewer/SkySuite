@@ -15,6 +15,34 @@
 /[Uu]ser[Ss]ettings/
 *.log
 
+tmp
+
+# Local output from the Unity projects.
+/*/[Ll]ibrary/
+/*/[Tt]emp/
+/*/[Oo]bj/
+/*/[Bb]uild/
+/*/[Bb]uilds/
+/*/[Ll]ogs/
+/*/[Uu]ser[Ss]ettings/
+/*/[Mm]emory[Cc]aptures/
+/*/[Rr]ecordings/
+/*/Reports/
+/*/TestResults/
+*.blend1
+*.blend2
+
+# Generated launcher output.
+/SkySuiteLauncher/bin/
+/SkySuiteLauncher/dist/
+/SkySuiteLauncher/dist-*/
+/SkySuiteLauncher/launcher-preview*.png
+/SkySuiteLauncher/launcher-preview*.png.json
+/SkySuiteLauncher/launcher-*-final.png
+/SkySuiteLauncher/launcher-*-final.png.json
+/SkySuiteLauncher/perf-*.json
+/SkySuiteLauncher/performance-latest.json
+
 # Memory Profiler generated files
 # MemoryCaptures can get excessive in size
 # They also could contain extremely sensitive data
@@ -41,6 +69,7 @@
 ExportedObj/
 .consulo/
 *.csproj
+!/SkySuiteLauncher/SkySuiteLauncher.csproj
 *.unityproj
 *.sln
 *.slnx

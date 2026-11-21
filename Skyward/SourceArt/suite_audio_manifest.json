@@ -1,0 +1,61 @@
+{
+  "generator": "generate_suite_audio.py",
+  "origin": "Original procedural synthesis; no external recordings or compositions.",
+  "verification": "Basic finite/peak checks only. Listening and preference review remains with the user.",
+  "tracks": [
+    {
+      "name": "HarpGarden",
+      "description": "Original slow pentatonic harp-like plucks and soft echo; synthesized music.",
+      "duration_seconds": 36,
+      "channels": 2,
+      "sample_rate_hz": 22050,
+      "pcm_bits": 16,
+      "peak": 0.24110439562514532,
+      "rms": 0.055,
+      "finite": true,
+      "clipped_samples": 0,
+      "boundary_steps": [
+        0.0051605459559104115,
+        0.002345139663285854
+      ],
+      "recommended_unity_volume": 0.25,
+      "sha256": "9f13a498b2ef5312dd9b736c21f79479a8e80c5bc9619e490945e14ba628c4b5"
+    },
+    {
+      "name": "ForestDawn",
+      "description": "Synthesized rustling air and sparse soft bird calls; not a field recording.",
+      "duration_seconds": 36,
+      "channels": 2,
+      "sample_rate_hz": 22050,
+      "pcm_bits": 16,
+      "peak": 0.278083750806255,
+      "rms": 0.055,
+      "finite": true,
+      "clipped_samples": 0,
+      "boundary_steps": [
+        0.04638358094319043,
+        0.010166940291714947
+      ],
+      "recommended_unity_volume": 0.25,
+      "sha256": "182262b501ac0c0604973afa9041a657601d1bae862251cc50da6013e783426b"
+    },
+    {
+      "name": "GentleStream",
+      "description": "Synthesized flowing-water noise and soft resonant burbles; not a field recording.",
+      "duration_seconds": 36,
+      "channels": 2,
+      "sample_rate_hz": 22050,
+      "pcm_bits": 16,
+      "peak": 0.2440854601473689,
+      "rms": 0.055,
+      "finite": true,
+      "clipped_samples": 0,
+      "boundary_steps": [
+        0.010629429891035321,
+        0.04687139246464457
+      ],
+      "recommended_unity_volume": 0.25,
+      "sha256": "3e061b97e355617f67571cc957803fa23fb434a96b74e764709a4245aa0fe411"
+    }
+  ]
+}

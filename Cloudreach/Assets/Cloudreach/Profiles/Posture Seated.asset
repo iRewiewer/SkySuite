@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 47f174382845c1448903fb608b567c86, type: 3}
+  m_Name: Posture Seated
+  m_EditorClassIdentifier: Cloudreach.Runtime::Cloudreach.CloudreachPostureProfile
+  Posture: 1
+  DisplayName: Seated
+  HorizontalMin: -35
+  HorizontalMax: 35
+  VerticalMin: -20
+  VerticalMax: 28
+  DistanceMin: 1.6
+  DistanceMax: 2.6
+  LocalOffset: {x: 0, y: 0, z: 0}
+  Zones: 000000000100000002000000030000000400000005000000060000000700000008000000
+  TargetScaleMultiplier: 0.95
+  LifetimeMultiplier: 1
+  SpeedMultiplier: 1
