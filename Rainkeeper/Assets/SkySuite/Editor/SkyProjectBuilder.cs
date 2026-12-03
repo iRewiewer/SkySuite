@@ -32,7 +32,6 @@ namespace SkySuite.Editor
             var game=(SkyGameBase)new GameObject(title+" / persistent experience").AddComponent(gameType);
             game.Input=rig;
             rig.SetDesktopPosture(game.DefaultPosture);
-            CreatePlayerPreview(rig);
             game.CloudModels=Enumerable.Range(1,5).Select(i=>Model("Cloud"+i.ToString("00"))).ToArray();
             game.BirdModel=Model("Bird");game.PlantModel=Model("Plant01");
             if(game.CloudModels.Any(model=>!model))throw new InvalidOperationException("Required cloud target model variant is missing");
@@ -42,22 +41,6 @@ namespace SkySuite.Editor
             AssetDatabase.SaveAssets();
             Debug.Log("SKYSUITE_SCENE_CREATED "+path);
             return true;
-        }
-        static void CreatePlayerPreview(CloudreachInput rig)
-        {
-            Transform head=rig.Head.transform;
-            float height=head.localPosition.y;
-            var preview=GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            preview.name="Player Preview (top = head)";
-            preview.tag="EditorOnly";
-            preview.transform.SetParent(head.parent,false);
-            preview.transform.localPosition=head.localPosition-Vector3.up*(height/2);
-            preview.transform.localScale=new Vector3(.45f,height/2,.45f);
-            UnityEngine.Object.DestroyImmediate(preview.GetComponent<Collider>());
-            var renderer=preview.GetComponent<MeshRenderer>();
-            renderer.shadowCastingMode=ShadowCastingMode.Off;
-            renderer.receiveShadows=false;
-            preview.AddComponent<SkyPlayerPreview>();
         }
         public static void BuildWindows(string title,Type gameType)
         {
@@ -76,7 +59,7 @@ namespace SkySuite.Editor
             Debug.Log("SKYSUITE_BUILD_SUCCEEDED "+title);
         }
         public static string ScenePath(string title)=>"Assets/"+title+"/Scenes/"+title+".unity";
-        static GameObject Model(string name)=>AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Cloudreach/Art/Models/"+name+".fbx");
+        static GameObject Model(string name)=>AssetDatabase.LoadAssetAtPath<GameObject>(SkyWorldPrefabUtility.ModelsFolder+"/"+name+".fbx");
         static void Configure(string title)
         {
             PlayerSettings.companyName="TRAVEE Prototypes";PlayerSettings.productName=title;PlayerSettings.bundleVersion="0.3.0";
@@ -110,9 +93,9 @@ namespace SkySuite.Editor
             var shader=Shader.Find("Cloudreach/Quiet Sky");
             if(shader)
             {
-                Directory.CreateDirectory("Assets/SkySuite/Materials");var sky=new Material(shader);
+                Directory.CreateDirectory("Assets/SkySuite/Art/Materials");var sky=new Material(shader);
                 sky.SetColor("_Zenith",new Color(0.38f,0.65f,0.73f));sky.SetColor("_Horizon",new Color(0.87f,0.92f,0.86f));sky.SetColor("_Lower",new Color(0.69f,0.79f,0.77f));
-                const string path="Assets/SkySuite/Materials/Sky.mat";
+                const string path="Assets/SkySuite/Art/Materials/Sky.mat";
                 var existing=AssetDatabase.LoadAssetAtPath<Material>(path);
                 if(existing){EditorUtility.CopySerialized(sky,existing);UnityEngine.Object.DestroyImmediate(sky);sky=existing;}else AssetDatabase.CreateAsset(sky,path);
                 RenderSettings.skybox=sky;

@@ -42,14 +42,16 @@ namespace SkySuite.Editor
         sealed class Palette
         {
             public readonly string Root;
+            readonly string support;
             public readonly Material Cloud, Bark, Birch, Sage, Mint, Forest, Blossom;
             Mesh foliage, cone;
-            public Mesh Foliage => foliage ? foliage : (foliage = SavedMesh(Root, "FacetedFoliage", false));
-            public Mesh Cone => cone ? cone : (cone = SavedMesh(Root, "EightSidedCone", true));
+            public Mesh Foliage => foliage ? foliage : (foliage = SavedMesh(support, "FacetedFoliage", false));
+            public Mesh Cone => cone ? cone : (cone = SavedMesh(support, "EightSidedCone", true));
             public Palette(string game)
             {
-                Root = SkyWorldPrefabUtility.Root(game) + "/Expanded";
-                string folder = Root + "/Materials";
+                Root = SkyWorldPrefabUtility.Root(game);
+                support = Root + "/Support/Expanded";
+                string folder = support + "/Materials";
                 Cloud = SkyWorldPrefabUtility.ColorMaterial(folder, "CloudIvory", new Color(0.94f, 0.95f, 0.89f));
                 Bark = SkyWorldPrefabUtility.ColorMaterial(folder, "WarmBark", new Color(0.38f, 0.31f, 0.25f));
                 Birch = SkyWorldPrefabUtility.ColorMaterial(folder, "BirchBark", new Color(0.82f, 0.83f, 0.75f));

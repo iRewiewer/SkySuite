@@ -36,7 +36,7 @@ namespace SkySuite
             }, true);
             stop = Button("End session", new Vector2(-170, -100), () => owner.EndSession("UserEnded"));
             Button("Exit game", new Vector2(170, -100), owner.RequestQuit);
-            float debugHeight = owner.CloudOptions != null ? 790 : 620;
+            float debugHeight = owner.CloudOptions != null ? 790 : owner.RainOptions != null ? 760 : 620;
             var debugBackground = Box(Panel, "Configuration debug panel", new Vector2(760, 0), new Vector2(700, debugHeight), new Color(0.95f, 0.98f, 0.95f, 0.97f));
             DebugPanel = debugBackground.transform;
             Text(DebugPanel, new Vector2(0, debugHeight / 2 - 55), new Vector2(630, 65), "Configuration (debug)", 30, teal);
@@ -96,7 +96,8 @@ namespace SkySuite
             text +=
                 "\nInteraction: " + owner.InputModeName +
                 "\nController: " + (owner.Input.UseLeftController ? "Left" : "Right") +
-                "\nRound duration: " + owner.SessionDuration.ToString("0.##", culture) + " s" +
+                "\nPose recording: " + (owner.CapturePoses ? "On" : "Off") +
+                "\nRound duration: " + (owner.RoundTimerEnabled ? owner.SessionDuration.ToString("0.##", culture) + " s" : "No time limit") +
                 (owner.CloudOptions != null ? "\nMark time (head dwell): " : "\nHead dwell: ") + owner.DwellSeconds.ToString("0.##", culture) + " s" +
                 "\nSoundscape: " + SoothingAudio.Labels[owner.Audio.Choice] +
                 "\nAudio volume: " + (owner.Audio.Volume * 100).ToString("0.#", culture) + "%";
@@ -111,6 +112,13 @@ namespace SkySuite
                     "\nPlayer score: " + (clouds.ShowPlayerScore ? "On" : "Off");
             }
             if (owner.SupportsAscent) text += "\nAscent: " + (owner.AscentSetting ? "Gentle rise" : "Rig stays still");
+            var rain = owner.RainOptions;
+            if (rain != null)
+                text += "\nShared cloud speed: " + rain.CloudSpeed.ToString("0.##", culture) + " m/s" +
+                    "\nGarden cloud spacing: " + rain.GardenCloudSpacing.ToString("0.##", culture) + " m" +
+                    "\nSky clouds per altitude: " + rain.SkyCloudsPerAltitude +
+                    "\nWatering zone speed: " + rain.WateringSpeed.ToString("0.##", culture) + " m/s" +
+                    (rain.UseZoneCloudSpeed ? "" : " (shared)");
             return text;
         }
 

@@ -382,8 +382,8 @@ namespace SkySuite.Editor
 
             public WoodAssets(string game)
             {
-                Folder = SkyWorldPrefabUtility.Root(game) + "/Nature";
-                string materials = Folder + "/Materials";
+                Folder = SkyWorldPrefabUtility.Root(game);
+                string materials = Folder + "/Support/Nature/Materials";
                 Bark = SkyWorldPrefabUtility.ColorMaterial(materials, "Wood bark", new Color(.29f, .23f, .17f));
                 Cut = SkyWorldPrefabUtility.ColorMaterial(materials, "Wood cut ends", new Color(.70f, .56f, .35f));
                 Timber = SkyWorldPrefabUtility.ColorMaterial(materials, "Wood warm timber", new Color(.55f, .40f, .25f));
@@ -398,7 +398,7 @@ namespace SkySuite.Editor
 
             Mesh MeshAsset(string name, Func<Mesh> create)
             {
-                string folder = Folder + "/Meshes", path = folder + "/" + name + ".asset";
+                string folder = Folder + "/Support/Nature/Meshes", path = folder + "/" + name + ".asset";
                 var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
                 if (existing) return existing;
                 if (File.Exists(path)) throw new InvalidOperationException("Existing wood mesh was left untouched: " + path);

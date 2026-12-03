@@ -19,11 +19,99 @@ internal static class SelfTests
         {
             var settings = new GameSettings { DurationSeconds = 9000, DwellSeconds = 0, Posture = "Standing", AudioVolume = double.NaN, InputMode = 9 };
             settings.Normalize("Cloudreach");
-            Require(settings.DurationSeconds == 1800 && settings.DwellSeconds == 0.5 && settings.Posture == "LyingDown" && settings.AudioVolume == 0.28 && settings.InputMode == 2, "Normalization failed.");
+            Require(settings.DurationSeconds == 9000 && settings.DwellSeconds == 0.5 && settings.Posture == "LyingDown" && settings.AudioVolume == 0.28 && settings.InputMode == 2, "Normalization failed.");
             using var json = JsonDocument.Parse(JsonSerializer.Serialize(settings.Fields("Cloudreach"), WireJson.Options));
             Require(json.RootElement.GetProperty("durationSeconds").ValueKind == JsonValueKind.Number, "Duration must be a JSON number.");
             Require(json.RootElement.GetProperty("leftController").ValueKind is JsonValueKind.True or JsonValueKind.False, "Controller selection must be a JSON boolean.");
             Require(!json.RootElement.TryGetProperty("ascentEnabled", out _) && settings.Fields("Skyward").ContainsKey("ascentEnabled"), "Ascent must only be sent for Skyward.");
+            return Task.CompletedTask;
+        });
+        await Check("All games retain their saved duration when the round limit is off", () =>
+        {
+            var preferences = LocalStore.Parse("{\"games\":{\"Cloudreach\":{\"settings\":{\"durationSeconds\":240}}}}");
+            foreach (string game in GameLocator.Games)
+            {
+                var settings = preferences.Games[game].Settings!;
+                Require(settings.RoundTimerEnabled, game + " should default to timed rounds.");
+                settings.RoundTimerEnabled = false;
+                settings.DurationSeconds = 245;
+                settings.Normalize(game);
+                using var json = JsonDocument.Parse(JsonSerializer.Serialize(settings.Fields(game), WireJson.Options));
+                Require(json.RootElement.GetProperty("roundTimerEnabled").ValueKind == JsonValueKind.False &&
+                    json.RootElement.GetProperty("durationSeconds").GetDouble() == 245,
+                    game + " did not send a typed off switch with its saved duration.");
+            }
+            var restored = LocalStore.Parse(JsonSerializer.Serialize(preferences, WireJson.Options));
+            foreach (string game in GameLocator.Games)
+            {
+                var settings = restored.Games[game].Settings!;
+                Require(!settings.RoundTimerEnabled && settings.DurationSeconds == 245,
+                    game + " did not retain the untimed preference and duration.");
+            }
+            return Task.CompletedTask;
+        });
+        await Check("Motion recording defaults off and sends an explicit boolean for every game", () =>
+        {
+            var preferences = LocalStore.Parse("{\"games\":{\"Cloudreach\":{\"settings\":{\"durationSeconds\":240}}}}");
+            foreach (string game in GameLocator.Games)
+            {
+                var settings = preferences.Games[game].Settings!;
+                Require(!settings.CapturePoses && settings.Fields(game)["capturePoses"] is false,
+                    game + " did not default to explicit opt-in for motion recording.");
+                settings.CapturePoses = game == "Rainkeeper";
+                Require(settings.Fields(game)["capturePoses"] is bool value && value == settings.CapturePoses,
+                    game + " did not send its motion recording preference as a boolean.");
+            }
+
+            var restored = LocalStore.Parse(JsonSerializer.Serialize(preferences, WireJson.Options));
+            Require(!restored.Games["Cloudreach"].Settings!.CapturePoses &&
+                restored.Games["Rainkeeper"].Settings!.CapturePoses && !restored.Games["Skyward"].Settings!.CapturePoses,
+                "Stored motion recording preferences leaked between games.");
+            return Task.CompletedTask;
+        });
+        await Check("Motion recording off must be confirmed by the connected game", () =>
+        {
+            var legacy = JsonSerializer.Deserialize<GameState>("{\"settings\":{}}", WireJson.Options)!.Settings!;
+            var recording = JsonSerializer.Deserialize<GameState>("{\"settings\":{\"capturePoses\":true}}", WireJson.Options)!.Settings!;
+            var disabled = JsonSerializer.Deserialize<GameState>("{\"settings\":{\"capturePoses\":false}}", WireJson.Options)!.Settings!;
+            Require(!legacy.ReportsCapturePoses && !legacy.ConfirmsCaptureOff, "An older game's missing flag was accepted as confirmation.");
+            Require(recording.ReportsCapturePoses && !recording.ConfirmsCaptureOff, "An enabled flag was accepted as an off confirmation.");
+            Require(disabled.ReportsCapturePoses && disabled.ConfirmsCaptureOff, "An explicit disabled flag was not accepted.");
+            return Task.CompletedTask;
+        });
+        await Check("Participant codes validate, clear explicitly and stay out of profiles and launch files", () =>
+        {
+            foreach (string code in new[] { "", "P014", "p_0-14", new string('A', 32) })
+            {
+                Require(ParticipantCodes.IsValid(code), "A valid participant code was rejected.");
+            }
+            foreach (string code in new[] { " ", "P 014", "P014\n", "P.014", "Pné", new string('A', 33) })
+            {
+                Require(!ParticipantCodes.IsValid(code), "An invalid participant code was accepted.");
+            }
+            Require(ParticipantCodes.IsConfirmed("", null) && ParticipantCodes.IsConfirmed("", "") &&
+                ParticipantCodes.IsConfirmed("P014", "P014") && !ParticipantCodes.IsConfirmed("P014", null) &&
+                !ParticipantCodes.IsConfirmed("P014", "p014") && !ParticipantCodes.IsConfirmed("", "P014"),
+                "Requested and applied participant code comparisons did not distinguish missing, cleared and stale values.");
+            var preferences = LocalStore.Parse("{}");
+            var state = JsonSerializer.Deserialize<GameState>("{\"settings\":{\"participantCode\":\"Test-Code\"}}", WireJson.Options)!;
+            Require(state.Settings?.ParticipantCode == "Test-Code", "Game response did not read the reported participant code.");
+            var settingsForProfile = state.Settings!.CopyToProfile();
+            preferences.Games["Skyward"].Settings = settingsForProfile;
+            Require(!JsonSerializer.Serialize(preferences, WireJson.Options).Contains("participantCode", StringComparison.Ordinal) &&
+                !settingsForProfile.Fields("Skyward").ContainsKey("participantCode"), "A participant code could be saved in preferences or a launch file.");
+            return Task.CompletedTask;
+        });
+        await Check("Saved reports resolve to separate local folders for all games with the player closed", () =>
+        {
+            var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string game in GameLocator.Games)
+            {
+                string folder = ReportFolders.ForGame(game);
+                Require(Path.IsPathFullyQualified(folder) && folders.Add(folder), game + " reports path is not absolute and unique.");
+                Require(folder.EndsWith(Path.Combine("TRAVEE Prototypes", game, "Sessions"), StringComparison.OrdinalIgnoreCase),
+                    game + " reports path does not match the Windows player's session directory.");
+            }
             return Task.CompletedTask;
         });
         await Check("Build discovery finds packaged and relocated repository builds", () =>
@@ -56,23 +144,117 @@ internal static class SelfTests
             finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
             return Task.CompletedTask;
         });
+        await Check("Skyward platform speed preserves the default and round-trips as a Skyward-only number", () =>
+        {
+            var preferences = LocalStore.Parse("{\"games\":{\"Skyward\":{\"settings\":{\"ascentEnabled\":false}}}}");
+            var skyward = preferences.Games["Skyward"].Settings!;
+            Require(skyward.PlatformSpeedMultiplier == 1, "Older preferences did not keep the authored speed.");
+
+            skyward.PlatformSpeedMultiplier = 1.45;
+            var restored = LocalStore.Parse(JsonSerializer.Serialize(preferences, WireJson.Options)).Games["Skyward"].Settings!;
+            using var fields = JsonDocument.Parse(JsonSerializer.Serialize(restored.Fields("Skyward"), WireJson.Options));
+            var speed = fields.RootElement.GetProperty("platformSpeedMultiplier");
+            Require(restored.PlatformSpeedMultiplier == 1.45 && speed.ValueKind == JsonValueKind.Number && speed.GetDouble() == 1.45,
+                "Platform speed did not survive preference and protocol round-tripping.");
+            Require(!restored.Fields("Cloudreach").ContainsKey("platformSpeedMultiplier") &&
+                !restored.Fields("Rainkeeper").ContainsKey("platformSpeedMultiplier"), "Platform speed leaked into another game's settings.");
+
+            foreach (var (saved, expected) in new[] { (-1d, 0.5d), (8d, 8d), (double.NaN, 1d) })
+            {
+                restored.PlatformSpeedMultiplier = saved;
+                restored.Normalize("Skyward");
+                Require(restored.PlatformSpeedMultiplier == expected, "Platform speed normalization failed.");
+            }
+            return Task.CompletedTask;
+        });
+        await Check("Cloud spawn boxes default off and preserve per-game opt-in in live commands", () =>
+        {
+            var preferences = LocalStore.Parse("{\"games\":{\"Cloudreach\":{\"settings\":{\"dwellSeconds\":2}}}}");
+            foreach (string title in GameLocator.Games)
+            {
+                var settings = preferences.Games[title].Settings!;
+                Require(!settings.UseCloudSpawnBoxes && Equals(settings.Fields(title)["useCloudSpawnBoxes"], false),
+                    "Profiles without a cloud box choice must use the original layout.");
+                settings.UseCloudSpawnBoxes = true;
+            }
+            var restored = LocalStore.Parse(JsonSerializer.Serialize(preferences, WireJson.Options));
+            foreach (string title in GameLocator.Games)
+            {
+                var settings = restored.Games[title].Settings!;
+                Require(settings.UseCloudSpawnBoxes && settings.ReportsUseCloudSpawnBoxes &&
+                    Equals(settings.Fields(title, duringRound: true)["useCloudSpawnBoxes"], true),
+                    "The enabled box preference must remain an explicit Boolean in live commands.");
+            }
+            return Task.CompletedTask;
+        });
         await Check("Cloudreach controls preserve defaults, explicit values and game-specific protocol types", () =>
         {
             var preferences = LocalStore.Parse("{\"games\":{\"Cloudreach\":{\"settings\":{\"difficulty\":2,\"dwellSeconds\":4}}}}");
             var cloud = preferences.Games["Cloudreach"].Settings!;
+            Require(cloud.CloudRotation && Equals(cloud.Fields("Cloudreach")["cloudRotation"], true), "Old preferences must keep clouds facing the player.");
+            Require(cloud.StaggeredCloudArrivals && Equals(cloud.Fields("Cloudreach")["staggeredCloudArrivals"], true),
+                "Staggered arrivals did not default on for older profiles.");
             Require(cloud.ShowPlayerScore && cloud.CloudSpeed == 0.12 && cloud.CloudSize == 1 && cloud.CloudCount == 16 && cloud.CloudTint == "#F5F6E8" && cloud.CloudDirection == "Both", "Old preferences did not receive the new Cloudreach defaults.");
+            Require(!cloud.CloudRandomSpeed && cloud.CloudMinSpeed == 0.08 && cloud.CloudMaxSpeed == 0.22, "Old preferences must default to fixed speed and a usable random range.");
             Require(cloud.Difficulty == 0 && cloud.DwellSeconds == 4, "Cloudreach must use explicit speed and its extended dwell range.");
             cloud.CloudSpeed = 0.36; cloud.CloudSize = 1.25; cloud.CloudCount = 28; cloud.CloudTint = "#23ABCD"; cloud.CloudDirection = "FromTop"; cloud.ShowPlayerScore = false;
+            cloud.CloudRotation = false;
+            cloud.StaggeredCloudArrivals = false;
+            cloud.CloudRandomSpeed = true; cloud.CloudMinSpeed = 0.16; cloud.CloudMaxSpeed = 0.45;
             var restored = LocalStore.Parse(JsonSerializer.Serialize(preferences, WireJson.Options)).Games["Cloudreach"].Settings!;
             Require(restored.CloudSpeed == 0.36 && restored.CloudSize == 1.25 && restored.CloudCount == 28 && restored.CloudTint == "#23ABCD" && restored.CloudDirection == "FromTop" && !restored.ShowPlayerScore, "Cloudreach preferences lost an explicit value.");
             using var fields = JsonDocument.Parse(JsonSerializer.Serialize(restored.Fields("Cloudreach"), WireJson.Options));
+            Require(restored.CloudRandomSpeed && restored.CloudMinSpeed == 0.16 && restored.CloudMaxSpeed == 0.45, "The random speed range did not survive preference round-tripping.");
+            Require(fields.RootElement.GetProperty("cloudRandomSpeed").ValueKind == JsonValueKind.True &&
+                fields.RootElement.GetProperty("cloudMinSpeed").GetDouble() == 0.16 && fields.RootElement.GetProperty("cloudMaxSpeed").GetDouble() == 0.45,
+                "Random speed fields have the wrong protocol values or types.");
+            Require(!restored.CloudRotation && fields.RootElement.GetProperty("cloudRotation").ValueKind == JsonValueKind.False, "Disabled cloud rotation did not persist as a boolean.");
+            Require(!restored.StaggeredCloudArrivals && fields.RootElement.GetProperty("staggeredCloudArrivals").ValueKind == JsonValueKind.False,
+                "Staggered arrivals off did not round-trip as a boolean.");
+            Require(!restored.Fields("Skyward").ContainsKey("cloudRotation") && !restored.Fields("Rainkeeper").ContainsKey("cloudRotation"), "Cloud rotation leaked to another game.");
             Require(fields.RootElement.GetProperty("cloudSpeed").ValueKind == JsonValueKind.Number && fields.RootElement.GetProperty("cloudCount").GetInt32() == 28 && fields.RootElement.GetProperty("cloudTint").GetString() == "#23ABCD" && fields.RootElement.GetProperty("showPlayerScore").ValueKind == JsonValueKind.False, "Cloudreach wire types changed.");
             Require(!restored.Fields("Skyward").ContainsKey("cloudSpeed") && !restored.Fields("Rainkeeper").ContainsKey("showPlayerScore"), "Cloudreach-only keys leaked to another game.");
+            foreach (string otherGame in new[] { "Rainkeeper", "Skyward" })
+                Require(!restored.Fields(otherGame).Keys.Any(key => key is "cloudRandomSpeed" or "cloudMinSpeed" or "cloudMaxSpeed" or "staggeredCloudArrivals"),
+                    "Cloudreach-only controls leaked to another game.");
             restored.CloudSpeed = -1; restored.CloudSize = 9; restored.CloudCount = 100; restored.CloudTint = "red"; restored.CloudDirection = "FromWest"; restored.DwellSeconds = 8;
+            restored.CloudMinSpeed = 2; restored.CloudMaxSpeed = -1;
             restored.Normalize("Cloudreach");
-            Require(restored.CloudSpeed == 0.02 && restored.CloudSize == 2.5 && restored.CloudCount == 48 && restored.CloudTint == "#F5F6E8" && restored.CloudDirection == "Both" && restored.DwellSeconds == 5, "Cloudreach ranges were not enforced.");
+            Require(restored.CloudMinSpeed == 0.02 && restored.CloudMaxSpeed == 2, "Out-of-range and inverted random speed bounds were not normalized.");
+            Require(restored.CloudSpeed == 0.02 && restored.CloudSize == 9 && restored.CloudCount == 100 && restored.CloudTint == "#F5F6E8" && restored.CloudDirection == "Both" && restored.DwellSeconds == 8, "Cloudreach values or technical bounds were not preserved.");
             var other = new GameSettings { Difficulty = 2, DwellSeconds = 5 }; other.Normalize("Rainkeeper");
-            Require(other.Difficulty == 2 && other.DwellSeconds == 2, "Other games' difficulty/dwell behavior changed.");
+            Require(other.Difficulty == 2 && other.DwellSeconds == 5, "Other games' difficulty or dwell values were not preserved.");
+            return Task.CompletedTask;
+        });
+        await Check("Rainkeeper cloud controls default and round-trip as Rainkeeper-only settings", () =>
+        {
+            var preferences = LocalStore.Parse("{\"games\":{\"Rainkeeper\":{\"settings\":{\"difficulty\":2}}}}");
+            var rain = preferences.Games["Rainkeeper"].Settings!;
+            Require(rain.RainCloudSpeed == 0.8 && rain.RainGardenCloudSpacing == 19 && rain.RainSkyCloudsPerAltitude == 8 &&
+                rain.RainUseZoneCloudSpeed && rain.RainZoneCloudSpeed == 0.2, "Rainkeeper cloud controls did not use the defaults for missing settings.");
+            rain.RainCloudSpeed = 4.25;
+            rain.RainGardenCloudSpacing = 57.5;
+            rain.RainSkyCloudsPerAltitude = 36;
+            rain.RainUseZoneCloudSpeed = true;
+            rain.RainZoneCloudSpeed = 3.75;
+            var restored = LocalStore.Parse(JsonSerializer.Serialize(preferences, WireJson.Options)).Games["Rainkeeper"].Settings!;
+            string json = JsonSerializer.Serialize(restored.Fields("Rainkeeper"), WireJson.Options);
+            using var fields = JsonDocument.Parse(json);
+            var request = fields.RootElement;
+            Require(request.GetProperty("rainCloudSpeed").GetDouble() == 4.25 && request.GetProperty("rainGardenCloudSpacing").GetDouble() == 57.5 &&
+                request.GetProperty("rainSkyCloudsPerAltitude").GetInt32() == 36 && request.GetProperty("rainUseZoneCloudSpeed").GetBoolean() &&
+                request.GetProperty("rainZoneCloudSpeed").GetDouble() == 3.75, "Rainkeeper settings did not survive as typed preferences and JSON fields.");
+            var snapshot = JsonSerializer.Deserialize<GameState>("{\"ok\":true,\"settings\":" + json + "}", WireJson.Options);
+            Require(snapshot?.Settings?.Copy().RainZoneCloudSpeed == 3.75, "Rainkeeper state snapshot lost the zone speed.");
+            foreach (string otherGame in new[] { "Cloudreach", "Skyward" })
+                Require(!restored.Fields(otherGame).Keys.Any(key => key.StartsWith("rain", StringComparison.Ordinal)), "Rainkeeper settings leaked to another game.");
+            restored.RainCloudSpeed = 0;
+            restored.RainGardenCloudSpacing = 50;
+            restored.RainSkyCloudsPerAltitude = 1;
+            restored.RainZoneCloudSpeed = 4;
+            restored.Normalize("Rainkeeper");
+            Require(restored.RainCloudSpeed == 0.1 && restored.RainGardenCloudSpacing == 50 &&
+                restored.RainSkyCloudsPerAltitude == 2 && restored.RainZoneCloudSpeed == 4, "Rainkeeper values or technical bounds were not preserved.");
             return Task.CompletedTask;
         });
         await Check("Configuration debug defaults off and round-trips typed config, state and per-game preferences", () =>
@@ -143,12 +325,66 @@ internal static class SelfTests
                 Require(request.RootElement.GetProperty("command").GetString() == "configure", "Command was not configure.");
                 Require(request.RootElement.GetProperty("posture").GetString() == "Standing", "Settings were not carried.");
                 Require(request.RootElement.GetProperty("durationSeconds").ValueKind == JsonValueKind.Number, "Numeric settings became strings.");
-                await writer.WriteLineAsync("{\"ok\":true,\"game\":\"Skyward\",\"state\":\"Ready\",\"worldReady\":true,\"canConfigure\":true,\"canStart\":true,\"settings\":{\"durationSeconds\":180,\"dwellSeconds\":1.5,\"posture\":\"Standing\",\"ascentEnabled\":false}}");
+                Require(request.RootElement.GetProperty("roundTimerEnabled").ValueKind == JsonValueKind.False,
+                    "The untimed setting was missing from configure.");
+                Require(request.RootElement.GetProperty("platformSpeedMultiplier").GetDouble() == 1.4, "The platform speed was missing from configure.");
+                Require(request.RootElement.GetProperty("participantCode").GetString() == "P014", "The participant code was missing from configure.");
+                await writer.WriteLineAsync("{\"ok\":true,\"game\":\"Skyward\",\"state\":\"Ready\",\"worldReady\":true,\"canConfigure\":true,\"canStart\":true,\"settings\":{\"durationSeconds\":180,\"roundTimerEnabled\":false,\"dwellSeconds\":1.5,\"posture\":\"Standing\",\"ascentEnabled\":false,\"platformSpeedMultiplier\":1.4,\"participantCode\":\"P014\"}}");
             }, lifetime.Token);
             using var client = new PipeClient(name, lifetime.Token);
-            var state = await client.SendAsync("configure", new GameSettings { Posture = "Standing", AscentEnabled = false }, "Skyward");
+            var settings = new GameSettings
+            {
+                Posture = "Standing", AscentEnabled = false, PlatformSpeedMultiplier = 1.4, RoundTimerEnabled = false
+            };
+            var state = await client.SendAsync("configure", settings, "Skyward", "P014");
             await server;
-            Require(state.Ok && state.WorldReady && state.CanConfigure && state.CanStart && state.Settings?.AscentEnabled == false && state.Settings.Posture == "Standing", "State response did not deserialize.");
+            Require(state.Ok && state.WorldReady && state.CanConfigure && state.CanStart && state.Settings?.AscentEnabled == false &&
+                state.Settings.Posture == "Standing" && state.Settings.PlatformSpeedMultiplier == 1.4 &&
+                !state.Settings.RoundTimerEnabled && state.Settings.ParticipantCode == "P014", "State response did not deserialize.");
+        });
+        await Check("Master control uses a typed operator command and live settings exclude fixed round inputs", async () =>
+        {
+            string name = "SkySuite-test-" + Guid.NewGuid().ToString("N");
+            using var lifetime = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+            using var client = new PipeClient(name, lifetime.Token);
+            var settings = new GameSettings { Posture = "Standing", CapturePoses = true, AudioVolume = 0.45, RoundTimerEnabled = false };
+            foreach (var (command, enabled) in new (string Command, bool? Enabled)[] { ("masterControl", true), ("configure", null), ("masterControl", false) })
+            {
+                using var pipe = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+                var server = Task.Run(async () =>
+                {
+                    await pipe.WaitForConnectionAsync(lifetime.Token);
+                    using var reader = new StreamReader(pipe, new UTF8Encoding(false), false, 4096, true);
+                    using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 4096, true) { AutoFlush = true };
+                    string line = await reader.ReadLineAsync(lifetime.Token) ?? throw new IOException("No request.");
+                    using var request = JsonDocument.Parse(line);
+                    var fields = request.RootElement;
+                    Require(fields.GetProperty("command").GetString() == command, "The request did not name the expected command.");
+                    if (enabled.HasValue)
+                    {
+                        Require(fields.GetProperty("enabled").GetBoolean() == enabled.Value && fields.EnumerateObject().Count() == 2,
+                            "The Master control toggle did not send exactly the command and its typed value.");
+                    }
+                    else
+                    {
+                        Require(fields.GetProperty("audioVolume").GetDouble() == 0.45 && !fields.GetProperty("roundTimerEnabled").GetBoolean(),
+                            "Live configure omitted gameplay settings.");
+                        Require(!fields.TryGetProperty("posture", out _) && !fields.TryGetProperty("capturePoses", out _) &&
+                            !fields.TryGetProperty("participantCode", out _) && !fields.TryGetProperty("masterControlEnabled", out _),
+                            "Live configure attempted to send a fixed setting.");
+                    }
+                    bool active = enabled ?? true;
+                    await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = true, state = "Playing", canConfigure = active, masterControlEnabled = active }, WireJson.Options));
+                }, lifetime.Token);
+                var state = enabled.HasValue
+                    ? await client.SendAsync(command, masterControlEnabled: enabled)
+                    : await client.SendAsync(command, settings, "Skyward", duringRound: true);
+                await server;
+                Require(state.Ok && state.RoundActive && state.CanConfigure == (enabled ?? true) && state.MasterControlEnabled == (enabled ?? true),
+                    "The game did not confirm the expected Master control state.");
+            }
+            Require(JsonSerializer.Deserialize<GameState>("{\"ok\":true}", WireJson.Options)!.MasterControlEnabled == null,
+                "An older executable was mistaken for explicit Master control support.");
         });
         await Check("Game errors remain explicit responses", async () =>
         {

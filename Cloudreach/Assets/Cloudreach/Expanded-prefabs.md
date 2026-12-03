@@ -4,11 +4,11 @@ Open **SkySuite > World building > Open expanded prefab gallery** to preview the
 new pieces. **Create expanded prefab library** creates missing assets without
 overwriting existing prefabs or the original world-building library.
 
-Optional [bird flight, cloud drift and wind sway scripts](Prefabs/scripts/README.md)
-are in `Prefabs/scripts`. Add them manually to the placement root of a scene
+Optional [bird flight, cloud drift and wind sway scripts](PrefabMotion/README.md)
+are in `PrefabMotion`. Add them manually to the placement root of a scene
 instance or prefab variant when motion is wanted; the supplied assets remain static.
 
-The 51 added prefabs are in `Assets/Cloudreach/Prefabs/WorldBuilding/Expanded`:
+The 51 added prefabs are grouped by category in `Assets/Cloudreach/Prefabs/WorldBuilding`.
 
 | Category | Count |
 | --- | ---: |
@@ -48,7 +48,7 @@ see its [Terrain Inspector validation](https://github.com/Unity-Technologies/Uni
 Keep these fields outside the calibrated Home/Scenery hierarchy. Their Terrain
 colliders are intentional; the floating island pieces remain collider-free.
 
-Each provided field has its own TerrainData asset under `Expanded/TerrainData`.
+Each provided field has its own TerrainData asset under `Support/Expanded/TerrainData`.
 Instances of the same prefab share that asset. Before sculpting an independent
 copy, duplicate its TerrainData in the Project window and assign the copy to both
 the instance's **Terrain** and **TerrainCollider** components. Duplicating only the

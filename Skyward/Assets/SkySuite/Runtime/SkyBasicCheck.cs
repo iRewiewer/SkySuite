@@ -20,12 +20,16 @@ namespace SkySuite
         bool finished;
         bool configurationDebugOnly;
         float began;
+        float timeoutSeconds = 25f;
         Mouse virtualMouse;
         InputSettings originalSettings;
         MethodInfo birdAvailable;
         PropertyInfo currentTier, ascending;
-        int expectedBirds, initialAvailable, nextAvailable;
-        bool skywardContract, headDwell, controllerTrigger, tierProgression, initialIsolation, nextIsolation;
+        bool skyward;
+        float levelGap, ascentDuration;
+        int birdIndexStride, initialTier, secondTier, initialAvailable, nextAvailable;
+        Vector3[] levelOffsets;
+        bool headDwell, controllerTrigger, tierProgression, initialIsolation, nextIsolation, resetRestored;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Activate()
         {if(Array.Exists(Environment.GetCommandLineArgs(),a=>a=="--basic-check" || a=="--configuration-debug-check"))new GameObject("Basic startup check").AddComponent<SkyBasicCheck>();}
@@ -43,18 +47,37 @@ namespace SkySuite
             if(game.Targets.Count<2)failures.Add("World did not prewarm multiple targets before Start");
             var originalTargets=game.Targets.Where(t=>t).Select(t=>t.Id).ToArray();
             if(game.Score!=0 || game.IsPlaying)failures.Add("A session started before pressing Start");
-            if(game.GameTitle=="Skyward")
+            skyward = game.GameTitle == "Skyward";
+            if (skyward)
             {
-                var type=game.GetType();
-                birdAvailable=type.GetMethod("IsBirdAvailable",new[]{typeof(SkyTarget)});
-                currentTier=type.GetProperty("CurrentTier");ascending=type.GetProperty("IsAscending");
-                var count=type.GetField("BirdsPerTier");
-                skywardContract=birdAvailable!=null && currentTier!=null && ascending!=null && count!=null;
-                if(!skywardContract)failures.Add("Skyward availability/tier API is missing");
+                // The shared runtime assembly is referenced by the Skyward gameplay assembly.
+                // Observe the packaged game through its public contract instead of adding a reverse dependency.
+                var type = game.GetType();
+                birdAvailable = type.GetMethod("IsBirdAvailable", new[] { typeof(SkyTarget) });
+                currentTier = type.GetProperty("CurrentTier");
+                ascending = type.GetProperty("IsAscending");
+                var settings = game.AdditionalSettings();
+                if (birdAvailable == null || currentTier == null || ascending == null)
+                {
+                    failures.Add("Skyward availability/tier API is missing");
+                }
                 else
                 {
-                    expectedBirds=(int)count.GetValue(game);
-                    initialIsolation=CheckBirdIsolation("Initial tier",1,out initialAvailable);
+                    levelOffsets = (Vector3[])settings["levelDestinationOffsetsMetres"];
+                    levelGap = (float)settings["resolvedTierGapMetres"];
+                    ascentDuration = (float)settings["ascentDurationSeconds"];
+                    birdIndexStride = Mathf.Max(10, (int)settings["birdsPerTier"]);
+                    var occupiedTiers = game.Targets.Where(IsBird).Select(BirdTier).Distinct().OrderBy(tier => tier).ToArray();
+                    if (occupiedTiers.Length < 2)
+                    {
+                        failures.Add("Skyward needs two occupied tiers to check ascent");
+                    }
+                    else
+                    {
+                        initialTier = occupiedTiers[0];
+                        secondTier = occupiedTiers[1];
+                        initialIsolation = CheckBirdIsolation("Initial tier", initialTier, out initialAvailable);
+                    }
                 }
             }
             CheckMinimalMenu("Ready","START",false);
@@ -77,7 +100,10 @@ namespace SkySuite
             InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
             InputSystem.settings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
             virtualMouse=InputSystem.AddDevice<Mouse>("Basic check mouse");
-            if(game.GameTitle=="Skyward")yield return CheckSkyward();
+            if (skyward)
+            {
+                yield return CheckSkyward();
+            }
             else
             {
             double until=Time.realtimeSinceStartupAsDouble+7;
@@ -103,31 +129,48 @@ namespace SkySuite
             }
             if(game.Score==0)failures.Add("No target responded to trigger or dwell during the brief check");
             Capture("playing.png");
-            game.EndSession("BasicCheckComplete");yield return new WaitForSecondsRealtime(0.8f);
+            int scoreBeforeEnd = game.Score;
+            game.EndSession("BasicCheckComplete");
+            yield return WaitForResults();
+            if (skyward && initialTier != 0)
+            {
+                resetRestored = CheckSkywardReset(framePosition, scoreBeforeEnd, originalTargets);
+            }
             if(game.IsPlaying || !game.Menu.Visible)failures.Add("End did not return to the menu");
             CheckMinimalMenu("Session complete","START",false);
             Capture("results.png");Finish();
         }
-        void Update(){if(!finished && Time.realtimeSinceStartup-began>(game && game.GameTitle=="Skyward"?35:25)){failures.Add("Basic check timeout");Finish();}}
-        bool BirdAvailable(SkyTarget target) => target && skywardContract && (bool)birdAvailable.Invoke(game,new object[]{target});
+        void Update()
+        {
+            if (!finished && Time.realtimeSinceStartup - began > timeoutSeconds)
+            {
+                failures.Add("Basic check timeout");
+                Finish();
+            }
+        }
+        static bool IsBird(SkyTarget target) => target && target.Kind == "bird";
+        int BirdTier(SkyTarget target) => target.Index / birdIndexStride + 1;
+        bool BirdAvailable(SkyTarget target) => target && (bool)birdAvailable.Invoke(game, new object[] { target });
         int Tier => (int)currentTier.GetValue(game);
         bool Ascending => (bool)ascending.GetValue(game);
+        Transform GetSkywardTransform(string name) => game.GetType().GetField(name)?.GetValue(game) as Transform;
         bool CheckBirdIsolation(string label,int expectedTier,out int availableCount)
         {
             int before=failures.Count;
-            var birds=game.Targets.Where(t=>t && t.Kind=="bird").ToArray();
+            var birds=game.Targets.Where(IsBird).ToArray();
             var available=birds.Where(BirdAvailable).ToArray();availableCount=available.Length;
+            int expectedBirds = birds.Count(t => BirdTier(t) == expectedTier);
             if(Tier!=expectedTier)failures.Add(label+": unexpected current tier "+Tier);
             if(availableCount!=expectedBirds)failures.Add(label+": expected "+expectedBirds+" available birds, found "+availableCount);
             foreach(var bird in available)
             {
-                if(bird.Index/10+1!=expectedTier)failures.Add(label+": a bird from another tier is available");
+                if(BirdTier(bird)!=expectedTier)failures.Add(label+": a bird from another tier is available");
                 if(!bird.Visual || !bird.Visual.gameObject.activeSelf || !bird.Visual.GetComponentsInChildren<Renderer>(true).Any(r=>r.enabled && r.gameObject.activeInHierarchy))
                     failures.Add(label+": an available bird has no visible model");
                 if(!bird.GetComponentsInChildren<Collider>(true).Any(c=>c.enabled && c.gameObject.activeInHierarchy))
                     failures.Add(label+": an available bird has no active collider");
             }
-            foreach(var bird in birds.Where(t=>t.Index/10+1>expectedTier))
+            foreach(var bird in birds.Where(t=>BirdTier(t)>expectedTier))
             {
                 if(BirdAvailable(bird))failures.Add(label+": future bird is selectable");
                 if(bird.GetComponentsInChildren<Collider>(true).Any(c=>c.enabled))failures.Add(label+": future bird collider is enabled");
@@ -171,10 +214,12 @@ namespace SkySuite
         }
         IEnumerator CheckSkyward()
         {
-            if(!skywardContract)yield break;
             if(game.Input.IsXR){failures.Add("Skyward automatic input check requires --desktop");yield break;}
             if(!initialIsolation)yield break;
-            if(!CheckBirdIsolation("Started tier",1,out _))yield break;
+            if (!CheckBirdIsolation("Started tier", initialTier, out _))
+            {
+                yield break;
+            }
             var first=game.Targets.FirstOrDefault(BirdAvailable);
             if(!first){failures.Add("No current bird for head dwell");yield break;}
             game.InputMode=1;
@@ -191,39 +236,140 @@ namespace SkySuite
             if(!headDwell){failures.Add("Head-reticle dwell did not select a current-tier bird");yield break;}
             game.InputMode=0;
             ReleaseMouse();
-            float startHeight=game.WorldFrame.position.y;
+            var scenery = first.transform.parent;
+            var startingRigPosition = game.WorldFrame.position;
+            var startingSceneryPosition = scenery.position;
+            var expectedPresentationTravel = levelOffsets[secondTier - 1] - levelOffsets[initialTier - 1];
+            var expectedRigTravel = Vector3.zero;
+            if (game.AscentSetting)
+            {
+                var lookout = GetSkywardTransform("LookoutAnchor");
+                if (!lookout)
+                {
+                    lookout = game.Input.transform;
+                }
+                var destinationRoot = GetSkywardTransform("LevelDestinations");
+                var markerType = game.GetType().Assembly.GetType("Skyward.SkywardLevelDestination");
+                var markerTier = markerType?.GetField("Tier");
+                var nextMarker = destinationRoot && markerTier != null
+                    ? destinationRoot.GetComponentsInChildren(markerType).OfType<Behaviour>()
+                        .FirstOrDefault(marker => marker.isActiveAndEnabled && (int)markerTier.GetValue(marker) == secondTier)
+                    : null;
+                expectedRigTravel = nextMarker ? nextMarker.transform.position - lookout.position : expectedPresentationTravel;
+            }
+            var expectedSceneryTravel = expectedRigTravel - expectedPresentationTravel;
+            float distance = Mathf.Max(expectedPresentationTravel.magnitude, expectedRigTravel.magnitude);
+            float speed = Mathf.Clamp(game.PlatformSpeedMultiplierSetting, SkyLaunchSettings.MinimumPlatformSpeedMultiplier,
+                SkyLaunchSettings.MaximumPlatformSpeedMultiplier);
+            float travelSeconds = Mathf.Max(4f, ascentDuration * distance / Mathf.Max(0.1f, levelGap)) / speed;
+            timeoutSeconds = Mathf.Max(35f, travelSeconds + 20f);
             foreach(var bird in game.Targets.Where(BirdAvailable).ToArray())yield return ClickBird(bird);
             ReleaseMouse();
             game.Input.SetDesktopLookDirection(game.WorldFrame.TransformDirection(new Vector3(0,0.8f,1)));
-            if(game.SuccessfulSelections<expectedBirds){failures.Add("Not all initial-tier birds were selected");yield break;}
-            double ascendingUntil=Time.realtimeSinceStartupAsDouble+1.5;
-            while(!Ascending && Tier==1 && Time.realtimeSinceStartupAsDouble<ascendingUntil)yield return null;
-            if(!Ascending){failures.Add("Completing the tier did not begin a smooth ascent");yield break;}
-            if(game.Targets.Any(BirdAvailable))failures.Add("A bird stayed available during ascent");
-            var heightField=game.GetType().GetField("HeightPerTier");
-            var durationField=game.GetType().GetField("AscentDuration");
-            float expectedRise=heightField!=null?(float)heightField.GetValue(game):2.6f;
-            float duration=durationField!=null?(float)durationField.GetValue(game):12f;
-            bool intermediate=false;
-            double ascentUntil=Time.realtimeSinceStartupAsDouble+Math.Min(18,duration+3);
-            while(Ascending && Time.realtimeSinceStartupAsDouble<ascentUntil)
+            if (game.SuccessfulSelections < initialAvailable)
             {
-                float rise=game.WorldFrame.position.y-startHeight;
-                if(rise>expectedRise*0.05f && rise<expectedRise*0.95f)intermediate=true;
+                failures.Add("Not all initial-tier birds were selected");
+                yield break;
+            }
+            double ascendingUntil=Time.realtimeSinceStartupAsDouble+1.5;
+            while (!Ascending && Tier == initialTier && Time.realtimeSinceStartupAsDouble < ascendingUntil)
+            {
                 yield return null;
             }
-            if(Ascending){failures.Add("Smooth ascent did not finish in its configured duration");yield break;}
-            if(!intermediate)failures.Add("Ascent had no intermediate height");
-            bool reachedHeight=Mathf.Abs((game.WorldFrame.position.y-startHeight)-expectedRise)<=0.12f;
-            if(!reachedHeight)failures.Add("Ascent did not reach the next height level");
+            if (!Ascending)
+            {
+                failures.Add("Completing the tier did not begin a smooth ascent");
+                yield break;
+            }
+            if(game.Targets.Any(BirdAvailable))failures.Add("A bird stayed available during ascent");
+            bool useRigForProgress = expectedRigTravel.sqrMagnitude >= expectedSceneryTravel.sqrMagnitude;
+            var progressVector = useRigForProgress ? expectedRigTravel : expectedSceneryTravel;
+            bool intermediate = progressVector.sqrMagnitude < 0.0001f;
+            double ascentBegan = Time.realtimeSinceStartupAsDouble;
+            double ascentUntil = ascentBegan + travelSeconds + 3;
+            while (Ascending && Time.realtimeSinceStartupAsDouble < ascentUntil)
+            {
+                if (!intermediate)
+                {
+                    var displacement = useRigForProgress
+                        ? game.WorldFrame.position - startingRigPosition
+                        : scenery.position - startingSceneryPosition;
+                    float progress = Vector3.Dot(displacement, progressVector) / progressVector.sqrMagnitude;
+                    intermediate = progress > 0.05f && progress < 0.95f;
+                }
+                yield return null;
+            }
+            if (Ascending)
+            {
+                failures.Add("Smooth ascent did not finish in its configured duration");
+                yield break;
+            }
+            double elapsed = Time.realtimeSinceStartupAsDouble - ascentBegan;
+            bool matchedSpeed = Math.Abs(elapsed - travelSeconds) <= Math.Max(0.5, travelSeconds * 0.08);
+            if (!matchedSpeed)
+            {
+                failures.Add($"Ascent took {elapsed:F2}s instead of {travelSeconds:F2}s at {speed:F2}×");
+            }
+            if (!intermediate)
+            {
+                failures.Add("Ascent had no intermediate position");
+            }
+            bool reachedDestination = Vector3.Distance(game.WorldFrame.position, startingRigPosition + expectedRigTravel) <= 0.12f &&
+                Vector3.Distance(scenery.position, startingSceneryPosition + expectedSceneryTravel) <= 0.12f;
+            if (!reachedDestination)
+            {
+                failures.Add("Ascent did not reach the next tier's rig and scenery positions");
+            }
             // Availability/collider visibility updates on the next world frame.
             yield return null;
-            nextIsolation=CheckBirdIsolation("Next tier",2,out nextAvailable);
-            tierProgression=nextIsolation && intermediate && reachedHeight && Tier==2 && !Ascending;
+            nextIsolation = CheckBirdIsolation("Next tier", secondTier, out nextAvailable);
+            tierProgression = nextIsolation && intermediate && matchedSpeed && reachedDestination;
             Capture("tier-two.png");
             var next=game.Targets.FirstOrDefault(BirdAvailable);
             if(next)yield return ClickBird(next);
             ReleaseMouse();
+        }
+
+        IEnumerator WaitForResults()
+        {
+            double until = Time.realtimeSinceStartupAsDouble + 10;
+            while ((!game.CanConfigure || !game.CanStartSession) && Time.realtimeSinceStartupAsDouble < until)
+            {
+                yield return null;
+            }
+            if (!game.CanConfigure || !game.CanStartSession)
+            {
+                failures.Add("Results did not unlock after finishing the round and report");
+            }
+            yield return null;
+        }
+
+        bool CheckSkywardReset(Vector3 startingRigPosition, int scoreBeforeEnd, string[] originalTargets)
+        {
+            int before = failures.Count;
+            CheckBirdIsolation("Reset tier", initialTier, out _);
+            if (Ascending || Vector3.Distance(game.WorldFrame.position, startingRigPosition) > 0.12f)
+            {
+                failures.Add("Round reset did not restore the original position");
+            }
+            if (game.Score != scoreBeforeEnd)
+            {
+                failures.Add("Round reset changed the recorded score");
+            }
+            if (!originalTargets.SequenceEqual(game.Targets.Where(target => target).Select(target => target.Id)))
+            {
+                failures.Add("Round reset replaced the original bird targets");
+            }
+            if (game.Targets.Any(target => target && target.Marked))
+            {
+                failures.Add("Round reset left a bird marked");
+            }
+            var collectionSpots = GetSkywardTransform("BirdCollectionSpots");
+            if (collectionSpots && collectionSpots.Cast<Transform>().Any(spot => spot.childCount != 0))
+            {
+                failures.Add("Round reset left collected birds beside the player");
+            }
+            return before == failures.Count;
         }
         void Capture(string name)
         {
@@ -256,11 +402,13 @@ namespace SkySuite
             Capture("debug-paused.png");
             game.ResumeSession();yield return null;
             CheckDebugPanel(false,true);
-            game.EndSession("ConfigurationDebugCheck");yield return null;
+            game.EndSession("ConfigurationDebugCheck");
+            yield return WaitForResults();
+            if (!game.CanConfigure)
+            {
+                yield break;
+            }
             CheckDebugPanel(true,true,"91","1.2");
-            float until=Time.realtimeSinceStartup+10;
-            while(!game.CanConfigure && Time.realtimeSinceStartup<until)yield return null;
-            if(!game.CanConfigure){failures.Add("Configuration debug check export did not finish");yield break;}
             if(!ApplyDebugSettings("{\"showConfigurationDebug\":false}"))yield break;
             yield return null;
             CheckDebugPanel(false,false);
@@ -322,7 +470,7 @@ namespace SkySuite
             }
             if(originalSettings){var temporary=InputSystem.settings;InputSystem.settings=originalSettings;Destroy(temporary);}
             if(folder!=null)File.WriteAllText(Path.Combine(folder,"result.json"),CloudreachSerialization.ToJson(new{Passed=failures.Count==0,Failures=failures,Game=Application.productName,Score=game?game.Score:0,
-                Checks=configurationDebugOnly?"Configuration debug: applied launch values; read-only Ready/Results panel; toggles between rounds; hidden while Playing/Paused; current applied values after configuration updates.":"Gameplay targets initialize before Start; Start button hides menu without replacing world; pointer/gaze selection awards points; End restores menu.",CompletedUtc=DateTime.UtcNow,Skyward=game && game.GameTitle=="Skyward"?new{headDwell,controllerTrigger,tierProgression,initialAvailable,nextAvailable,initialIsolation,nextIsolation}:null}));
+                Checks=configurationDebugOnly?"Configuration debug: applied launch values; read-only Ready/Results panel; toggles between rounds; hidden while Playing/Paused; current applied values after configuration updates.":"Gameplay targets initialize before Start; Start button hides menu without replacing world; pointer/gaze selection awards points; End restores menu.",CompletedUtc=DateTime.UtcNow,Skyward=game && game.GameTitle=="Skyward"?new{headDwell,controllerTrigger,tierProgression,initialAvailable,nextAvailable,initialIsolation,nextIsolation,resetRestored}:null}));
             Debug.Log("SKYSUITE_BASIC "+(failures.Count==0?"PASSED":"FAILED: "+string.Join("; ",failures)));
             Application.Quit(failures.Count==0?0:2);
         }

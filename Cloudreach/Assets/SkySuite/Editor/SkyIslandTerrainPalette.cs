@@ -11,13 +11,14 @@ namespace SkySuite.Editor
     {
         public static List<GameObject> Build(string game)
         {
-            string folder=SkyWorldPrefabUtility.Root(game)+"/Expanded";
+            string folder=SkyWorldPrefabUtility.Root(game);
+            string support=folder+"/Support/Expanded";
             SkyWorldPrefabUtility.EnsureFolder(folder+"/Islands");
             SkyWorldPrefabUtility.EnsureFolder(folder+"/Terrains");
-            var texture=GrassTexture(folder+"/Textures");
-            var grass=GrassMaterial(folder+"/Materials",texture);
-            var rock=SkyWorldPrefabUtility.ColorMaterial(folder+"/Materials","Island stone",new Color(0.46f,0.53f,0.55f));
-            var shadow=SkyWorldPrefabUtility.ColorMaterial(folder+"/Materials","Island lower stone",new Color(0.32f,0.40f,0.44f));
+            var texture=GrassTexture(support+"/Textures");
+            var grass=GrassMaterial(support+"/Materials",texture);
+            var rock=SkyWorldPrefabUtility.ColorMaterial(support+"/Materials","Island stone",new Color(0.46f,0.53f,0.55f));
+            var shadow=SkyWorldPrefabUtility.ColorMaterial(support+"/Materials","Island lower stone",new Color(0.32f,0.40f,0.44f));
             var materials=new[]{grass,rock,shadow};
             var pieces=new List<GameObject>();
             pieces.Add(Island(folder,"Round small",Ellipse(9,2.8f,2.6f),1.3f,materials));
@@ -44,7 +45,7 @@ namespace SkySuite.Editor
             pieces.Add(Island(folder,"Cliff shelf",Shape(new[]{
                 new Vector2(-1,-0.6f),new Vector2(0.5f,-1),new Vector2(1,-0.4f),
                 new Vector2(0.9f,0.6f),new Vector2(-0.3f,1),new Vector2(-1,0.4f)},7.5f,5),4.8f,materials));
-            var layer=GrassLayer(folder+"/TerrainData",texture);
+            var layer=GrassLayer(support+"/TerrainData",texture);
             pieces.Add(TerrainPiece(folder,"Meadow 40x40",40,40,4,0,layer));
             pieces.Add(TerrainPiece(folder,"Rolling hills 64x48",64,48,8,1,layer));
             pieces.Add(TerrainPiece(folder,"Broad field 96x64",96,64,6,2,layer));
@@ -57,7 +58,7 @@ namespace SkySuite.Editor
             return SkyWorldPrefabUtility.Save(folder+"/Islands/"+name+".prefab",()=>
             {
                 var root=SkyWorldPrefabUtility.Node(name);
-                AddIslandMesh(root.transform,folder+"/Meshes",name,outline,height,materials,Vector3.zero);
+                AddIslandMesh(root.transform,folder+"/Support/Expanded/Meshes",name,outline,height,materials,Vector3.zero);
                 return root;
             });
         }
@@ -70,7 +71,7 @@ namespace SkySuite.Editor
                 for(int index=0;index<5;index++)
                 {
                     float width=1.4f+index%3*0.18f;
-                    AddIslandMesh(root.transform,folder+"/Meshes","Stepping stone "+(index+1),
+                    AddIslandMesh(root.transform,folder+"/Support/Expanded/Meshes","Stepping stone "+(index+1),
                         Ellipse(7+index%3,width,1.35f+index%2*0.2f),0.85f+index%3*0.18f,materials,
                         new Vector3((index-2)*1.85f,0,Mathf.Sin((index-2)*0.8f)*0.9f));
                 }
@@ -257,7 +258,7 @@ namespace SkySuite.Editor
         {
             return SkyWorldPrefabUtility.Save(folder+"/Terrains/"+name+".prefab",()=>
             {
-                var data=TerrainAsset(folder+"/TerrainData",name,width,depth,height,profile,layer);
+                var data=TerrainAsset(folder+"/Support/Expanded/TerrainData",name,width,depth,height,profile,layer);
                 var root=SkyWorldPrefabUtility.Node(name);
                 var ground=Terrain.CreateTerrainGameObject(data);ground.name="Editable grass terrain";
                 ground.transform.SetParent(root.transform,false);

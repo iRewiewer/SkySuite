@@ -7,7 +7,9 @@ import math
 from mathutils import Vector
 
 SOURCE = Path(__file__).resolve().parent
-ROOT = run_path(str(SOURCE / 'project_paths.py'))['PROJECT']
+paths = run_path(str(SOURCE / 'project_paths.py'))
+ROOT = paths['PROJECT']
+models = paths['MODEL_ASSETS']
 manifest=json.loads((SOURCE/'asset_manifest.json').read_text(encoding='utf-8'))
 checks=[]
 for asset in manifest['assets']:
@@ -15,7 +17,7 @@ for asset in manifest['assets']:
     bpy.ops.object.delete(use_global=False)
     for material in list(bpy.data.materials):
         bpy.data.materials.remove(material)
-    fbx=ROOT/'Assets'/'Cloudreach'/'Art'/'Models'/(asset['name']+'.fbx')
+    fbx=models/(asset['name']+'.fbx')
     bpy.ops.import_scene.fbx(filepath=str(fbx))
     meshes=[o for o in bpy.context.scene.objects if o.type=='MESH']
     corners=[o.matrix_world @ Vector(v) for o in meshes for v in o.bound_box]

@@ -21,7 +21,7 @@ For a fresh checkout, install the .NET 10 SDK version pinned in [global.json](Sk
 
 The script publishes the self-contained Windows x64 launcher and runs its core and UI self-tests. Close the launcher before republishing to `dist`. If the executable is locked, the build script prints the separate output path it used.
 
-The launcher discovers game builds at `<Game>\Builds\Windows\<Game>.exe` in this repo. You can also choose a game executable with **Browse**. The launcher uses that choice while the path remains valid. Keep the entire Unity build folder together, including `UnityPlayer.dll` and the corresponding `<Game>_Data` directory. See the [operator controls guide](Operator-controls.md) for session controls and the local command interface.
+The launcher discovers game builds at `<Game>\Builds\Windows\<Game>.exe` in this repo. You can also choose a game executable with **Browse**. The launcher uses that choice while the path remains valid. Keep the entire Unity build folder together, including `UnityPlayer.dll` and the corresponding `<Game>_Data` directory.
 
 ## Build the games
 
@@ -39,13 +39,68 @@ Each game also has a `Tools\Build-Game.ps1` script for batch builds. Pass `-Unit
 
 Select **Desktop preview** in the launcher to test without a headset. For VR, connect your headset and make sure its OpenXR runtime is active before launching.
 
+Use **Round duration (seconds)** to set the time limit for any game. Turn off
+**Round time limit** for an untimed round. The launcher and session report still
+show elapsed time. Use **Stop round** to finish an untimed round, or complete
+the collection in Skyward.
+
+Use **Reset scene** beside **Stop round** to reload the current game's
+scene in the same window and return to Ready. If a round is playing or
+paused, the game saves it first. The reset keeps the applied settings
+and keeps the last report available in the launcher.
+
+Turn on **Master control** to edit game settings while a round is playing or
+paused. Choose **Apply settings** to send the changes. Participant code,
+motion recording, posture, and calibration stay fixed until the round
+ends. The game records applied changes in the round log.
+
+In Cloudreach, **Staggered cloud arrivals** sends extra moving clouds
+through the resting view at intervals when no spawn boxes are present.
+Turn it off to use the original wide-sky routes.
+
+The launcher accepts higher values for round duration, dwell time, cloud
+speed and size, garden spacing, and platform speed. Cloudreach's cloud
+density setting goes up to 512. Rainkeeper allows up to 128 sky clouds per
+altitude or spawn box, with a scene-wide ambient budget for densities above 12.
+
+The **Soundscape** setting includes Harp Garden and two music loops by Kevin
+MacLeod. See the [soundtrack and credits](Cloudreach/SourceArt/AUDIO.md).
+
+## Round reports
+
+Select a game and click **Open reports folder** in the launcher. Every round
+writes its own `round.jsonl` as you play. A normally ended round also saves
+`report.html` and `session.json` in the same folder. **Open last report**
+opens the latest completed report from the connected game.
+
+Use **Record headset and controller motion** to include raw device samples
+in later rounds for the selected game. The setting starts off. Older players
+may require an updated build before they can start with motion recording off.
+
+Enter a **Participant code** to link rounds across games. Use a study code
+such as `P014` and leave it blank for an unlinked round. The launcher clears
+the field when closed. Finished and interrupted round logs retain the code
+in use when the round started.
+
+Use [the round telemetry guide](.codex-docs/round-telemetry.md) to export CSVs
+or recover an interrupted log. The [thesis study plan](.codex-docs/thesis-study.md)
+explains which research questions these logs can support.
+
 ## Edit the scenes
 
-Place prefabs from `Assets/<Game>/Prefabs` into the main scene. Move the **OpenXR origin** to position the player. The top of **Player Preview (top = head)** marks the default head height, and the cylinder disappears in Play Mode.
+Find placeable prefabs by category under `Assets/<Game>/Prefabs/WorldBuilding`. **Assemblies** contains groups of pieces, **Layouts** contains full environments, and **Support** contains the materials, meshes, textures, and terrain data they use.
 
-The games create interactive targets and session UI at runtime. Rainkeeper's garden centres control where rain and plant growth appear. Skyward's **Bird Spawns** let you line up gameplay birds with placed perches.
+Place one or more **Cloud Spawn Box** prefabs from **WorldBuilding → Clouds**
+to author where moving clouds pass. Set the entry direction in the launcher.
+[Cloud Spawn Box guide](.codex-docs/cloud-spawn-boxes.md)
+
+The main scenes already have a bed in Cloudreach and a chair in Rainkeeper and Skyward. Select the furniture under **OpenXR origin** to adjust its pose. Move the **OpenXR origin** to move the player and the furniture together. The **Main Camera** under **Tracking Space** marks the default head position.
+
+The games create interactive targets and session UI at runtime. Rainkeeper's garden centres control where rain and plant growth appear. Skyward uses **Bird Spawn Points** to place birds and **Level Destinations** to set where the lookout island travels. Set **Platform speed (×)** in the launcher to change the travel speed.
 
 See the world-building guides for [Cloudreach](Cloudreach/Assets/Cloudreach/World-building.md), [Rainkeeper](Rainkeeper/Documentation/World-building.md), and [Skyward](Skyward/Documentation/World-building.md).
+
+See [project notes](.codex-docs/README.md) for scene verification and repository conventions.
 
 ## Repository contents
 

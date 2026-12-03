@@ -11,8 +11,17 @@ internal sealed class PipeClient : IDisposable
     readonly CancellationToken lifetime;
     public PipeClient(string name, CancellationToken lifetime) { this.name = name; this.lifetime = lifetime; }
 
-    public async Task<GameState> SendAsync(string command, GameSettings? settings = null, string game = "")
+    public async Task<GameState> SendAsync(string command, GameSettings? settings = null, string game = "",
+        string? participantCode = null, bool duringRound = false, bool? masterControlEnabled = null)
     {
+        if (participantCode != null && (command != "configure" || duringRound || !ParticipantCodes.IsValid(participantCode)))
+        {
+            throw new ArgumentException("Participant code requires a valid between-round configure request.", nameof(participantCode));
+        }
+        if ((command == "masterControl") != masterControlEnabled.HasValue)
+        {
+            throw new ArgumentException("Master control requires an explicit enabled value.", nameof(masterControlEnabled));
+        }
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
         timeout.CancelAfter(TimeSpan.FromSeconds(3));
         var token = timeout.Token;
@@ -25,8 +34,16 @@ internal sealed class PipeClient : IDisposable
             await pipe.ConnectAsync(token);
             using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 4096, true) { AutoFlush = true };
             using var reader = new StreamReader(pipe, new UTF8Encoding(false), false, 4096, true);
-            var request = settings?.Fields(game) ?? new Dictionary<string, object>();
+            var request = settings?.Fields(game, duringRound) ?? new Dictionary<string, object>();
             request["command"] = command;
+            if (participantCode != null)
+            {
+                request["participantCode"] = participantCode;
+            }
+            if (masterControlEnabled.HasValue)
+            {
+                request["enabled"] = masterControlEnabled.Value;
+            }
             await writer.WriteLineAsync(JsonSerializer.Serialize(request, WireJson.Options).AsMemory(), token);
             string? response = await reader.ReadLineAsync(token);
             if (string.IsNullOrEmpty(response)) throw new IOException("The game closed the control connection without a response.");

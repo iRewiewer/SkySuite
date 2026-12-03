@@ -340,14 +340,17 @@ namespace SkySuite.Editor
         sealed class BirdAssets
         {
             public readonly string Folder;
+            readonly string meshes;
             public readonly Mesh Sphere, Cylinder, Beak, Bill, Feather, Wing, WingLeft, NarrowWing, NarrowWingLeft;
             public readonly Material Brown, DarkBrown, Buff, Cream, Rust, Red, Yellow, Orange, Horn, Pink;
             public readonly Material Charcoal, BlackWing, White, WarmGrey, PaleGrey, Slate, WingGrey, Blue, DeepBlue, Green, DeepGreen;
 
             public BirdAssets(string game)
             {
-                Folder = SkyWorldPrefabUtility.Root(game) + "/Expanded/Birds";
-                string materials = SkyWorldPrefabUtility.Root(game) + "/Expanded/Materials";
+                string root = SkyWorldPrefabUtility.Root(game);
+                Folder = root + "/Birds";
+                meshes = root + "/Support/Expanded/BirdMeshes";
+                string materials = root + "/Support/Expanded/Materials";
                 Material Color(string name, byte r, byte g, byte b) => SkyWorldPrefabUtility.ColorMaterial(materials, "Bird " + name, new Color32(r, g, b, 255));
                 Brown = Color("warm brown", 123, 88, 60); DarkBrown = Color("dark brown", 70, 50, 38);
                 Buff = Color("buff", 190, 165, 120); Cream = Color("cream", 234, 226, 204);
@@ -375,11 +378,11 @@ namespace SkySuite.Editor
 
             Mesh MeshAsset(string name, Func<Mesh> create)
             {
-                string path = Folder + "/Meshes/" + name + ".asset";
+                string path = meshes + "/" + name + ".asset";
                 var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
                 if (existing) return existing;
                 if (File.Exists(path)) throw new InvalidOperationException("Existing bird mesh was left untouched: " + path);
-                SkyWorldPrefabUtility.EnsureFolder(Folder + "/Meshes");
+                SkyWorldPrefabUtility.EnsureFolder(meshes);
                 Mesh mesh = create(); mesh.name = name;
                 try { AssetDatabase.CreateAsset(mesh, path); return mesh; }
                 catch { Object.DestroyImmediate(mesh); throw; }

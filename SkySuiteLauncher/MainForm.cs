@@ -6,6 +6,11 @@ namespace SkySuiteLauncher;
 
 internal sealed partial class MainForm : Form
 {
+    const int VisibleGameSettingRows = 9;
+    const string CaptureOffUnconfirmed = "The game could not confirm motion recording is off. Update the game build or enable recording before starting.";
+    const string ParticipantCodeUnconfirmed = "The game did not confirm the participant code. Update the game build or leave the code blank before starting.";
+    const string ParticipantCodeHelp = "Use a pseudonymous code without names. Leave blank to skip.";
+    const string MasterControlUnsupported = "Master control requires an updated game build.";
     static readonly Color Ink = Color.FromArgb(33, 64, 61), Muted = Color.FromArgb(100, 120, 115);
     static readonly Color Teal = Color.FromArgb(38, 103, 92), Pale = Color.FromArgb(231, 239, 233);
     readonly Preferences preferences = LocalStore.Load();
@@ -39,18 +44,38 @@ internal sealed partial class MainForm : Form
     readonly ComboBox difficulty = Choice("Easy", "Medium", "Hard");
     readonly ComboBox interaction = Choice("Controller trigger", "Head dwell", "Head dwell + trigger");
     readonly ComboBox hand = Choice("Right controller", "Left controller");
-    readonly ComboBox sound = Choice("Harp garden", "Forest dawn", "Gentle stream", "Soft wind", "Silence");
-    readonly NumericUpDown duration = Number(10, 1800, 180, 0, 10);
-    readonly NumericUpDown dwell = Number(1, 2, 1.5m, 1, 0.1m);
+    readonly ComboBox sound = Choice("Harp garden", "Kalimba Relaxation Music", "Meditation Impromptu 01", "Soft wind", "Silence");
+    readonly NumericUpDown duration = Number(10, GameSettings.MaximumScalarTuning, 180, 0, 10);
+    readonly CheckBox roundTimer = new() { Text = "Round time limit", AutoSize = true, Checked = true };
+    readonly NumericUpDown dwell = Number(1, GameSettings.MaximumScalarTuning, 1.5m, 1, 0.1m);
     readonly NumericUpDown volume = Number(0, 100, 28, 0, 5);
     readonly CheckBox ascent = new() { Text = "Gentle ascent between Skyward levels", AutoSize = true };
+    readonly NumericUpDown platformSpeed = Number(0.5m, GameSettings.MaximumScalarTuning, 1, 2, 0.1m);
     readonly CheckBox configurationDebug = new() { Text = "Show configuration debug panel", AutoSize = true };
-    readonly NumericUpDown cloudSpeed = Number(0.02m, 1, 0.12m, 2, 0.02m);
-    readonly NumericUpDown cloudSize = Number(40, 250, 100, 0, 10);
-    readonly NumericUpDown cloudCount = Number(4, 48, 16, 0, 1);
+    readonly CheckBox capturePoses = new() { Text = "Record headset and controller motion", AutoSize = true };
+    readonly CheckBox masterControl = new() { Text = "Master control", AutoSize = true,
+        AccessibleDescription = "Allows applying gameplay settings during a round." };
+    readonly TextBox participantCode = new() { AccessibleName = "Participant code (optional)" };
+    readonly Label participantHelp = LabelText(ParticipantCodeHelp, 9, false, Muted);
+    readonly NumericUpDown cloudSpeed = Number(0.02m, GameSettings.MaximumScalarTuning, 0.12m, 2, 0.02m);
+    readonly CheckBox cloudRandomSpeed = new() { Text = "Random speed", AutoSize = true };
+    readonly NumericUpDown cloudMinSpeed = Number(0.02m, GameSettings.MaximumScalarTuning, 0.08m, 2, 0.02m);
+    readonly NumericUpDown cloudMaxSpeed = Number(0.02m, GameSettings.MaximumScalarTuning, 0.22m, 2, 0.02m);
+    readonly NumericUpDown cloudSize = Number(40, GameSettings.MaximumScalarTuning * 100m, 100, 0, 10);
+    readonly NumericUpDown cloudCount = Number(4, GameSettings.MaximumCloudreachCloudCount, 16, 0, 1);
     readonly ComboBox cloudDirection = Choice("Both sides", "Left", "Right", "Top", "Bottom");
+    readonly ComboBox cloudBoxDirection = Choice("Left (−X)", "Right (+X)", "Back (−Z)", "Front (+Z)");
+    readonly CheckBox useCloudSpawnBoxes = new() { Text = "Use cloud spawn boxes", AutoSize = true };
+    static readonly string[] CloudBoxDirections = ["FromLeft", "FromRight", "FromTop", "FromBottom"];
+    readonly CheckBox cloudRotation = new() { Text = "Cloud rotation (face player)", AutoSize = true, Checked = true };
+    readonly CheckBox staggeredCloudArrivals = new() { Text = "Staggered cloud arrivals", AutoSize = true, Checked = true };
     readonly Button cloudTint = new RoundedButton() { FlatStyle = FlatStyle.Flat, Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(12, 6, 12, 6), Cursor = Cursors.Hand, Margin = Padding.Empty };
     readonly CheckBox playerScore = new() { Text = "Show player score in headset", AutoSize = true, Checked = true };
+    readonly NumericUpDown rainCloudSpeed = Number(0.1m, GameSettings.MaximumScalarTuning, 0.8m, 2, 0.05m);
+    readonly NumericUpDown rainGardenCloudSpacing = Number(4, GameSettings.MaximumScalarTuning, 19, 1, 1);
+    readonly NumericUpDown rainSkyCloudsPerAltitude = Number(2, GameSettings.MaximumRainkeeperSkyDensity, 8, 0, 1);
+    readonly CheckBox rainUseZoneCloudSpeed = new() { Text = "Separate watering zone speed", AutoSize = true };
+    readonly NumericUpDown rainZoneCloudSpeed = Number(0.1m, GameSettings.MaximumScalarTuning, (decimal)GameSettings.DefaultRainZoneCloudSpeed, 2, 0.05m);
     readonly Label selectedGame = LabelText("", 16, true, Ink);
     readonly GroupBox gameSettingsGroup = new() { Text = "Game-specific settings", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, Padding = new Padding(14, 12, 14, 12) };
     readonly RadioButton vr = new() { Text = "VR headset", AutoSize = true, Checked = true };
@@ -67,11 +92,13 @@ internal sealed partial class MainForm : Form
     readonly Button start = ActionButton("Start round", true);
     readonly Button pause = ActionButton("Pause", false);
     readonly Button stop = ActionButton("Stop round", false);
+    readonly Button resetScene = ActionButton("Reset scene", false);
     readonly Button calibrate = ActionButton("Calibrate view", false);
     readonly Button closeGame = ActionButton("Close game", false);
     readonly LinkLabel report = new() { Text = "Open last report", AutoSize = true, LinkColor = Teal, ActiveLinkColor = Ink };
+    readonly LinkLabel reportsFolder = new() { Text = "Open reports folder", AutoSize = true, LinkColor = Teal, ActiveLinkColor = Ink };
     string game = "Cloudreach";
-    bool updating, dirty, busy, polling, closingGameForExit, allowWindowClose;
+    bool updating, syncingMasterControl, dirty, busy, polling, closingGameForExit, allowWindowClose;
     Process? process;
     PipeClient? client;
     CancellationTokenSource? connectionLifetime;
@@ -109,6 +136,11 @@ internal sealed partial class MainForm : Form
         BuildLayout();
         ConnectEvents();
         tooltips.SetToolTip(calibrate, "Align the scene with your current head position and direction. Use between rounds.");
+        tooltips.SetToolTip(resetScene, "Reload the scene. An active round ends and saves first.");
+        tooltips.SetToolTip(reportsFolder, "Show saved session reports for the selected game.");
+        tooltips.SetToolTip(cloudBoxDirection, "Applies to clouds in Cloud Spawn Boxes. Directions use the scene's world axes.");
+        tooltips.SetToolTip(useCloudSpawnBoxes, "Use authored Cloud Spawn Boxes when available. Turning this off uses the original cloud layout.");
+        tooltips.SetToolTip(cloudDirection, "In Cloud Spawn Boxes, Left and Right use world X and Top and Bottom use world Z.");
         FillSettings();
         RefreshControls();
         pollTimer.Tick += async (_, _) => await PollAsync();
@@ -158,8 +190,10 @@ internal sealed partial class MainForm : Form
         apply.Anchor = AnchorStyles.Right; apply.Margin = Padding.Empty;
         footer.Controls.Add(settingsHint, 0, 0); footer.Controls.Add(apply, 1, 0);
         root.Controls.Add(footer, 0, 4);
-        settingsControls.AddRange([posture, difficulty, interaction, hand, duration, dwell, sound, volume, ascent, configurationDebug,
-            cloudSpeed, cloudSize, cloudCount, cloudDirection, cloudTint, playerScore]);
+        settingsControls.AddRange([posture, difficulty, interaction, hand, duration, roundTimer, dwell, sound, volume, ascent, platformSpeed, configurationDebug, capturePoses,
+            cloudSpeed, cloudRandomSpeed, cloudMinSpeed, cloudMaxSpeed, cloudSize, cloudCount, cloudDirection, cloudBoxDirection, cloudTint, cloudRotation, useCloudSpawnBoxes,
+            staggeredCloudArrivals, playerScore,
+            rainCloudSpeed, rainGardenCloudSpacing, rainSkyCloudsPerAltitude, rainUseZoneCloudSpeed, rainZoneCloudSpeed]);
         layoutGroups.Add(gameSettingsGroup);
         root.ResumeLayout(false); host.ResumeLayout(false);
     }
@@ -184,9 +218,10 @@ internal sealed partial class MainForm : Form
     Control BuildApplicationControls()
     {
         var group = new GroupBox { Text = "Game application", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, Padding = new Padding(12, 8, 12, 8), Margin = new Padding(0, 0, 0, 8) };
-        var grid = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 2, Margin = Padding.Empty };
+        var grid = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 3, Margin = Padding.Empty };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         grid.RowStyles.Add(new RowStyle(SizeType.AutoSize)); grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Margin = Padding.Empty };
         foreach (string name in GameLocator.Games)
         {
@@ -202,6 +237,28 @@ internal sealed partial class MainForm : Form
         executable.Dock = DockStyle.Fill; executable.AutoEllipsis = true; executable.TextAlign = ContentAlignment.MiddleLeft;
         browse.Text = "Locate build..."; browse.Anchor = AnchorStyles.Right; browse.Margin = Padding.Empty;
         path.Controls.Add(executable, 0, 0); path.Controls.Add(browse, 1, 0); grid.Controls.Add(path, 0, 1);
+        var participantRow = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 3, RowCount = 2, Margin = new Padding(0, 6, 0, 0)
+        };
+        participantRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        participantRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, D(208)));
+        participantRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        participantRow.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        participantRow.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var participantLabel = LabelText(participantCode.AccessibleName!, 9, false, Ink);
+        participantLabel.TextAlign = ContentAlignment.MiddleLeft;
+        participantLabel.Margin = new Padding(0, 0, D(8), 0);
+        participantCode.Dock = DockStyle.Top;
+        participantCode.Margin = Padding.Empty;
+        participantHelp.Dock = DockStyle.Top;
+        participantHelp.Margin = new Padding(0, D(3), 0, 0);
+        participantRow.Controls.Add(participantLabel, 0, 0);
+        participantRow.Controls.Add(participantCode, 1, 0);
+        participantRow.Controls.Add(participantHelp, 0, 1);
+        participantRow.SetColumnSpan(participantHelp, 3);
+        grid.Controls.Add(participantRow, 0, 2);
         group.Controls.Add(grid); layoutGroups.Add(group); return group;
     }
 
@@ -212,23 +269,52 @@ internal sealed partial class MainForm : Form
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50)); row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         var rounds = new GroupBox { Text = "Round controls", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, Padding = new Padding(12, 10, 12, 8), Margin = new Padding(0, 0, 10, 0) };
         var controls = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Margin = Padding.Empty };
-        foreach (var button in new[] { start, pause, stop }) { button.Margin = new Padding(0, 0, 8, 6); controls.Controls.Add(button); }
+        foreach (var button in new[] { start, pause, stop, resetScene })
+        {
+            button.Margin = new Padding(0, 0, 8, 6);
+            controls.Controls.Add(button);
+        }
+        controls.SetFlowBreak(resetScene, true);
+        masterControl.Margin = new Padding(2, 0, 0, 6);
+        controls.Controls.Add(masterControl);
+        tooltips.SetToolTip(masterControl, masterControl.AccessibleDescription);
         rounds.Controls.Add(controls); row.Controls.Add(rounds, 0, 0); layoutGroups.Add(rounds);
         var utilities = new GroupBox { Text = "Utilities", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, Padding = new Padding(12, 10, 12, 8), Margin = Padding.Empty };
         var extras = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Margin = Padding.Empty };
-        calibrate.Margin = new Padding(0, 0, 18, 6); report.Margin = new Padding(0, 8, 0, 6);
-        extras.Controls.Add(calibrate); extras.Controls.Add(report); utilities.Controls.Add(extras); row.Controls.Add(utilities, 1, 0); layoutGroups.Add(utilities);
+        calibrate.Margin = new Padding(0, 0, 18, 6);
+        report.Margin = new Padding(0, 8, 14, 6);
+        reportsFolder.Margin = new Padding(0, 8, 0, 6);
+        extras.Controls.Add(calibrate);
+        extras.Controls.Add(report);
+        extras.Controls.Add(reportsFolder);
+        utilities.Controls.Add(extras);
+        row.Controls.Add(utilities, 1, 0);
+        layoutGroups.Add(utilities);
         return row;
     }
 
     Control BuildCommonSettings()
     {
         var group = new GroupBox { Text = "Common settings", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, Padding = new Padding(14, 12, 14, 12) };
-        var grid = SettingsGrid(4);
-        grid.Controls.Add(Field("Posture", posture), 0, 0); grid.Controls.Add(Field("Round duration (seconds)", duration), 1, 0);
+        var grid = SettingsGrid(5);
+        var timing = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 1, RowCount = 2, Margin = Padding.Empty
+        };
+        timing.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        timing.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        timing.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        timing.Controls.Add(Field("Round duration (seconds)", duration), 0, 0);
+        timing.Controls.Add(CheckField(roundTimer), 0, 1);
+        grid.Controls.Add(Field("Posture", posture), 0, 0);
+        grid.Controls.Add(timing, 1, 0);
         grid.Controls.Add(Field("Interaction", interaction), 0, 1); grid.Controls.Add(Field("Controller", hand), 1, 1);
         grid.Controls.Add(Field("Soundscape", sound), 0, 2); grid.Controls.Add(Field("Audio volume (%)", volume), 1, 2);
-        var debugField = CheckField(configurationDebug); grid.Controls.Add(debugField, 0, 3); grid.SetColumnSpan(debugField, 2);
+        var captureField = CheckField(capturePoses);
+        grid.Controls.Add(captureField, 0, 3);
+        grid.SetColumnSpan(captureField, 2);
+        var debugField = CheckField(configurationDebug); grid.Controls.Add(debugField, 0, 4); grid.SetColumnSpan(debugField, 2);
         group.Controls.Add(grid); layoutGroups.Add(group); return group;
     }
 
@@ -242,12 +328,21 @@ internal sealed partial class MainForm : Form
         grid.SuspendLayout();
         try
         {
-            bool WillShow(Control input) => input == dwell || (game == "Cloudreach"
-                ? input == cloudSpeed || input == cloudSize || input == cloudTint || input == cloudCount || input == cloudDirection || input == playerScore
-                : input == difficulty || game == "Skyward" && input == ascent);
+            var settings = Profile.Settings!;
+            bool randomSpeed = settings.CloudRandomSpeed;
+            bool zoneSpeed = settings.RainUseZoneCloudSpeed;
+            bool WillShow(Control input) => input == dwell || input == useCloudSpawnBoxes || (game switch
+            {
+                "Cloudreach" => input == cloudRandomSpeed || (randomSpeed ? input == cloudMinSpeed || input == cloudMaxSpeed : input == cloudSpeed) ||
+                    input == cloudSize || input == cloudTint || input == cloudCount || input == cloudDirection ||
+                    input == cloudRotation || input == staggeredCloudArrivals || input == playerScore,
+                "Rainkeeper" => input == difficulty || input == rainCloudSpeed || input == rainGardenCloudSpacing ||
+                    input == rainSkyCloudsPerAltitude || input == cloudBoxDirection || input == rainUseZoneCloudSpeed || (zoneSpeed && input == rainZoneCloudSpeed),
+                _ => input == difficulty || input == ascent || input == platformSpeed || input == cloudBoxDirection
+            });
             // Invisible AutoSize rows collapse to zero height. Every wrapper,
             // native input, caption and reset button keeps the same parent.
-            int parkingRow = 4;
+            int parkingRow = VisibleGameSettingRows;
             foreach (var pair in gameSettingFields)
             {
                 // Shared fields stay visible; switching between the two generic
@@ -272,15 +367,36 @@ internal sealed partial class MainForm : Form
             fieldCaptions[dwell].Text = game == "Cloudreach" ? "Mark time (s, head dwell)" : "Head dwell (seconds)";
             if (game == "Cloudreach")
             {
-                Show(cloudSpeed, 0, 0); Show(cloudSize, 1, 0);
-                Show(cloudTint, 0, 1); Show(cloudCount, 1, 1);
-                Show(cloudDirection, 0, 2); Show(dwell, 1, 2);
-                Show(playerScore, 0, 3, 2);
+                Show(cloudRandomSpeed, 0, 0, 2);
+                if (randomSpeed) { Show(cloudMinSpeed, 0, 1); Show(cloudMaxSpeed, 1, 1); }
+                else Show(cloudSpeed, 0, 1);
+                Show(cloudSize, 0, 2); Show(cloudCount, 1, 2);
+                Show(cloudTint, 0, 3); Show(cloudDirection, 1, 3);
+                Show(dwell, 0, 4);
+                Show(useCloudSpawnBoxes, 0, 5, 2);
+                Show(staggeredCloudArrivals, 0, 6, 2);
+                Show(cloudRotation, 0, 7, 2);
+                Show(playerScore, 0, 8, 2);
             }
             else
             {
                 Show(difficulty, 0, 0); Show(dwell, 1, 0);
-                if (game == "Skyward") Show(ascent, 0, 1, 2);
+                if (game == "Rainkeeper")
+                {
+                    Show(rainCloudSpeed, 0, 1); Show(rainGardenCloudSpacing, 1, 1);
+                    Show(rainSkyCloudsPerAltitude, 0, 2);
+                    Show(cloudBoxDirection, 1, 2);
+                    Show(useCloudSpawnBoxes, 0, 3, 2);
+                    Show(rainUseZoneCloudSpeed, 0, 4, 2);
+                    if (zoneSpeed) Show(rainZoneCloudSpeed, 0, 5);
+                }
+                else if (game == "Skyward")
+                {
+                    Show(ascent, 0, 1, 2);
+                    Show(platformSpeed, 0, 2);
+                    Show(cloudBoxDirection, 1, 2);
+                    Show(useCloudSpawnBoxes, 0, 3, 2);
+                }
             }
         }
         finally { grid.ResumeLayout(false); }
@@ -289,25 +405,38 @@ internal sealed partial class MainForm : Form
     void EnsureGameSettingsBuilt()
     {
         if (gameSettingsGrid != null) return;
-        var grid = SettingsGrid(13);
+        var grid = SettingsGrid(VisibleGameSettingRows + 22);
         grid.SuspendLayout();
         try
         {
             void Add(Control input, Control wrapper)
             {
                 wrapper.Visible = false;
-                grid.Controls.Add(wrapper, 0, 4 + gameSettingFields.Count);
+                grid.Controls.Add(wrapper, 0, VisibleGameSettingRows + gameSettingFields.Count);
                 gameSettingFields.Add(input, wrapper);
             }
             Add(difficulty, Field("Difficulty", difficulty));
             Add(dwell, Field("Head dwell (seconds)", dwell));
             Add(ascent, CheckField(ascent));
+            Add(platformSpeed, Field("Platform speed (×)", platformSpeed));
             Add(cloudSpeed, Field("Cloud speed (m/s)", cloudSpeed));
+            Add(cloudRandomSpeed, CheckField(cloudRandomSpeed));
+            Add(cloudMinSpeed, Field("Minimum speed (m/s)", cloudMinSpeed));
+            Add(cloudMaxSpeed, Field("Maximum speed (m/s)", cloudMaxSpeed));
             Add(cloudSize, Field("Cloud size (%)", cloudSize));
             Add(cloudTint, Field("Cloud tint", cloudTint));
             Add(cloudCount, Field("Cloud density (count)", cloudCount));
             Add(cloudDirection, Field("Clouds enter from", cloudDirection));
+            Add(cloudBoxDirection, Field("Box clouds enter from", cloudBoxDirection));
+            Add(useCloudSpawnBoxes, CheckField(useCloudSpawnBoxes));
+            Add(cloudRotation, CheckField(cloudRotation));
+            Add(staggeredCloudArrivals, CheckField(staggeredCloudArrivals));
             Add(playerScore, CheckField(playerScore));
+            Add(rainCloudSpeed, Field("Shared cloud speed (m/s)", rainCloudSpeed));
+            Add(rainGardenCloudSpacing, Field("Garden cloud spacing (m)", rainGardenCloudSpacing));
+            Add(rainSkyCloudsPerAltitude, Field("Sky clouds per altitude", rainSkyCloudsPerAltitude));
+            Add(rainUseZoneCloudSpeed, CheckField(rainUseZoneCloudSpeed));
+            Add(rainZoneCloudSpeed, Field("Watering zone speed (m/s)", rainZoneCloudSpeed));
         }
         finally { grid.ResumeLayout(false); }
         gameSettingsGrid = grid;
@@ -340,24 +469,84 @@ internal sealed partial class MainForm : Form
             }
             if (selected == "Cloudreach")
             {
-                if (!activeGameSettings.Contains(cloudSpeed) || activeGameSettings.Contains(difficulty) || activeGameSettings.Contains(ascent) ||
-                    !activeGameSettings.Contains(playerScore) || dwell.Minimum != 0.5m || dwell.Maximum != 5)
+                bool random = Profile.Settings!.CloudRandomSpeed;
+                if (!activeGameSettings.Contains(cloudRandomSpeed) || activeGameSettings.Contains(cloudSpeed) == random ||
+                    activeGameSettings.Contains(cloudMinSpeed) != random || activeGameSettings.Contains(cloudMaxSpeed) != random ||
+                    activeGameSettings.Contains(difficulty) || activeGameSettings.Contains(ascent) || activeGameSettings.Contains(platformSpeed) ||
+                    !activeGameSettings.Contains(cloudRotation) || !activeGameSettings.Contains(staggeredCloudArrivals) ||
+                    !activeGameSettings.Contains(playerScore) || dwell.Minimum != 0.5m || dwell.Maximum != GameSettings.MaximumScalarTuning)
                     throw new InvalidOperationException("Cloudreach settings or dwell range did not render correctly.");
             }
-            else if (!activeGameSettings.Contains(difficulty) || activeGameSettings.Contains(cloudSpeed) || activeGameSettings.Contains(playerScore) ||
-                activeGameSettings.Contains(ascent) != (selected == "Skyward") || dwell.Minimum != 1 || dwell.Maximum != 2)
+            else if (!activeGameSettings.Contains(difficulty) || activeGameSettings.Contains(cloudRandomSpeed) || activeGameSettings.Contains(cloudSpeed) ||
+                activeGameSettings.Contains(cloudMinSpeed) || activeGameSettings.Contains(cloudMaxSpeed) || activeGameSettings.Contains(cloudRotation) ||
+                activeGameSettings.Contains(staggeredCloudArrivals) || activeGameSettings.Contains(playerScore) ||
+                activeGameSettings.Contains(ascent) != (selected == "Skyward") ||
+                activeGameSettings.Contains(platformSpeed) != (selected == "Skyward") || dwell.Minimum != 1 || dwell.Maximum != GameSettings.MaximumScalarTuning)
                 throw new InvalidOperationException("Non-Cloudreach settings or dwell range did not render correctly.");
+            bool rainkeeper = selected == "Rainkeeper";
+            if (!activeGameSettings.Contains(useCloudSpawnBoxes))
+            {
+                throw new InvalidOperationException("Cloud spawn box control is missing for " + selected + ".");
+            }
+            if (activeGameSettings.Contains(cloudBoxDirection) != (selected != "Cloudreach"))
+            {
+                throw new InvalidOperationException("Box direction did not render for Rainkeeper and Skyward.");
+            }
+            if (activeGameSettings.Contains(rainCloudSpeed) != rainkeeper || activeGameSettings.Contains(rainGardenCloudSpacing) != rainkeeper ||
+                activeGameSettings.Contains(rainSkyCloudsPerAltitude) != rainkeeper || activeGameSettings.Contains(rainUseZoneCloudSpeed) != rainkeeper ||
+                activeGameSettings.Contains(rainZoneCloudSpeed) != (rainkeeper && Profile.Settings!.RainUseZoneCloudSpeed))
+                throw new InvalidOperationException("Rainkeeper settings did not render for the selected game and speed mode.");
             if (selectedGame.Text != selected) throw new InvalidOperationException("Top status did not follow game selection.");
         }
     }
 
     void ConnectEvents()
     {
-        foreach (var choice in new[] { posture, difficulty, interaction, hand, sound, cloudDirection }) choice.SelectedIndexChanged += (_, _) => SettingsChanged();
-        foreach (var number in new[] { duration, dwell, volume, cloudSpeed, cloudSize, cloudCount }) number.ValueChanged += (_, _) => SettingsChanged();
+        foreach (var choice in new[] { posture, difficulty, interaction, hand, cloudDirection }) choice.SelectedIndexChanged += (_, _) => SettingsChanged();
+        cloudBoxDirection.SelectionChangeCommitted += (_, _) => SettingsChanged();
+        cloudBoxDirection.SelectedIndexChanged += (_, _) =>
+        {
+            if (!cloudBoxDirection.DroppedDown && cloudBoxDirection.SelectedIndex >= 0 &&
+                CloudBoxDirections[cloudBoxDirection.SelectedIndex] != Profile.Settings!.CloudBoxDirection)
+            {
+                SettingsChanged();
+            }
+        };
+        sound.SelectionChangeCommitted += (_, _) => CommitSoundSelection();
+        sound.SelectedIndexChanged += (_, _) =>
+        {
+            // A keyboard selection can also change the current item with the list closed.
+            if (!sound.DroppedDown)
+            {
+                CommitSoundSelection();
+            }
+        };
+        void CommitSoundSelection()
+        {
+            if (sound.SelectedIndex != Profile.Settings!.AudioChoice)
+            {
+                SettingsChanged();
+            }
+        }
+        foreach (var number in new[] { duration, dwell, volume, platformSpeed, cloudSpeed, cloudSize, cloudCount,
+            rainCloudSpeed, rainGardenCloudSpacing, rainSkyCloudsPerAltitude, rainZoneCloudSpeed })
+        {
+            number.ValueChanged += (_, _) => SettingsChanged();
+        }
+        cloudRandomSpeed.CheckedChanged += (_, _) => SettingsChanged();
+        useCloudSpawnBoxes.CheckedChanged += (_, _) => SettingsChanged();
+        roundTimer.CheckedChanged += (_, _) => SettingsChanged();
+        cloudMinSpeed.ValueChanged += (_, _) => CloudSpeedRangeChanged(cloudMinSpeed);
+        cloudMaxSpeed.ValueChanged += (_, _) => CloudSpeedRangeChanged(cloudMaxSpeed);
         ascent.CheckedChanged += (_, _) => SettingsChanged();
         configurationDebug.CheckedChanged += (_, _) => SettingsChanged();
+        capturePoses.CheckedChanged += (_, _) => SettingsChanged();
+        masterControl.CheckedChanged += async (_, _) => await MasterControlChangedAsync();
+        participantCode.TextChanged += (_, _) => RefreshControls();
+        cloudRotation.CheckedChanged += (_, _) => SettingsChanged();
+        staggeredCloudArrivals.CheckedChanged += (_, _) => SettingsChanged();
         playerScore.CheckedChanged += (_, _) => SettingsChanged();
+        rainUseZoneCloudSpeed.CheckedChanged += (_, _) => SettingsChanged();
         cloudTint.Click += (_, _) => ChooseCloudTint();
         vr.CheckedChanged += (_, _) => { if (!updating) { preferences.Desktop = desktop.Checked; SavePreferences(); } };
         browse.Click += (_, _) => Browse();
@@ -366,9 +555,11 @@ internal sealed partial class MainForm : Form
         start.Click += async (_, _) => await StartRoundAsync();
         pause.Click += async (_, _) => await RunActionAsync(state?.State == "Paused" ? "resume" : "pause");
         stop.Click += async (_, _) => await RunActionAsync("end");
+        resetScene.Click += async (_, _) => await RunActionAsync("resetScene");
         calibrate.Click += async (_, _) => await RunActionAsync("calibrate");
         closeGame.Click += async (_, _) => await CloseGameAsync();
         report.LinkClicked += (_, _) => OpenReport();
+        reportsFolder.LinkClicked += (_, _) => OpenReportsFolder();
     }
 
     async void OnShown(object? sender, EventArgs e)
@@ -439,7 +630,7 @@ internal sealed partial class MainForm : Form
     {
         // Native edit controls can grow taller than their cached table preferred
         // sizes after a font/DPI change. Reserve their actual native text height.
-        foreach (var choice in new[] { posture, difficulty, interaction, hand, sound, cloudDirection })
+        foreach (var choice in new[] { posture, difficulty, interaction, hand, sound, cloudDirection, cloudBoxDirection })
         {
             int height = Math.Max(choice.Height, choice.PreferredHeight);
             var minimum = new Size(0, height);
@@ -451,7 +642,8 @@ internal sealed partial class MainForm : Form
                 if (row.Height != rowHeight) row.Height = rowHeight;
             }
         }
-        foreach (var number in new[] { duration, dwell, volume, cloudSpeed, cloudSize, cloudCount })
+        foreach (var number in new[] { duration, dwell, volume, cloudSpeed, cloudMinSpeed, cloudMaxSpeed, cloudSize, cloudCount,
+            rainCloudSpeed, rainGardenCloudSpacing, rainSkyCloudsPerAltitude, rainZoneCloudSpeed })
         {
             int height = Math.Max(number.Height, number.PreferredHeight);
             var minimum = new Size(0, height);
@@ -625,7 +817,6 @@ internal sealed partial class MainForm : Form
         {
             var s = Profile.Settings!;
             dwell.Minimum = game == "Cloudreach" ? 0.5m : 1;
-            dwell.Maximum = game == "Cloudreach" ? 5 : 2;
             bool lyingOnly = game == "Cloudreach";
             bool postureSchemaMatches = lyingOnly
                 ? posture.Items.Count == 1 && Equals(posture.Items[0], "Lying down")
@@ -639,11 +830,37 @@ internal sealed partial class MainForm : Form
             posture.SelectedIndex = game != "Cloudreach" && s.Posture == "Standing" ? 1 : 0;
             difficulty.SelectedIndex = s.Difficulty; interaction.SelectedIndex = s.InputMode; hand.SelectedIndex = s.LeftController ? 1 : 0;
             duration.Value = (decimal)s.DurationSeconds; dwell.Value = (decimal)s.DwellSeconds;
-            sound.SelectedIndex = s.AudioChoice; volume.Value = (decimal)(s.AudioVolume * 100); ascent.Checked = s.AscentEnabled;
+            roundTimer.Checked = s.RoundTimerEnabled;
+            // The native list temporarily exposes its hovered row as SelectedIndex.
+            // Reapplying the polled choice while it is open sends the highlight back to the saved row.
+            if (!sound.DroppedDown)
+            {
+                sound.SelectedIndex = s.AudioChoice;
+            }
+            volume.Value = (decimal)(s.AudioVolume * 100); ascent.Checked = s.AscentEnabled;
+            platformSpeed.Value = (decimal)s.PlatformSpeedMultiplier;
             configurationDebug.Checked = s.ShowConfigurationDebug;
+            capturePoses.Checked = s.CapturePoses;
             cloudSpeed.Value = (decimal)s.CloudSpeed; cloudSize.Value = (decimal)(s.CloudSize * 100); cloudCount.Value = s.CloudCount;
-            cloudDirection.SelectedIndex = s.CloudDirection switch { "FromLeft" => 1, "FromRight" => 2, "FromTop" => 3, "FromBottom" => 4, _ => 0 };
+            cloudRandomSpeed.Checked = s.CloudRandomSpeed;
+            cloudMinSpeed.Value = (decimal)s.CloudMinSpeed; cloudMaxSpeed.Value = (decimal)s.CloudMaxSpeed;
+            if (!cloudDirection.DroppedDown)
+            {
+                cloudDirection.SelectedIndex = s.CloudDirection switch { "FromLeft" => 1, "FromRight" => 2, "FromTop" => 3, "FromBottom" => 4, _ => 0 };
+            }
+            if (!cloudBoxDirection.DroppedDown)
+            {
+                cloudBoxDirection.SelectedIndex = Math.Max(0, Array.IndexOf(CloudBoxDirections, s.CloudBoxDirection));
+            }
+            cloudRotation.Checked = s.CloudRotation;
+            useCloudSpawnBoxes.Checked = s.UseCloudSpawnBoxes;
+            staggeredCloudArrivals.Checked = s.StaggeredCloudArrivals;
             cloudTint.Text = s.CloudTint; playerScore.Checked = s.ShowPlayerScore; UpdateTintButton();
+            rainCloudSpeed.Value = (decimal)s.RainCloudSpeed;
+            rainGardenCloudSpacing.Value = (decimal)s.RainGardenCloudSpacing;
+            rainSkyCloudsPerAltitude.Value = s.RainSkyCloudsPerAltitude;
+            rainUseZoneCloudSpeed.Checked = s.RainUseZoneCloudSpeed;
+            rainZoneCloudSpeed.Value = (decimal)s.RainZoneCloudSpeed;
             desktop.Checked = preferences.Desktop; vr.Checked = !preferences.Desktop;
         }
         finally { updating = previousUpdating; }
@@ -652,16 +869,28 @@ internal sealed partial class MainForm : Form
 
     GameSettings ReadSettings() => new()
     {
-        DurationSeconds = (double)duration.Value, DwellSeconds = (double)dwell.Value,
+        DurationSeconds = (double)duration.Value, RoundTimerEnabled = roundTimer.Checked, DwellSeconds = (double)dwell.Value,
         Difficulty = game == "Cloudreach" ? 0 : Math.Max(0, difficulty.SelectedIndex), InputMode = Math.Max(0, interaction.SelectedIndex),
         LeftController = hand.SelectedIndex == 1,
         Posture = game == "Cloudreach" ? "LyingDown" : posture.SelectedIndex == 1 ? "Standing" : "Seated",
         AudioChoice = Math.Max(0, sound.SelectedIndex), AudioVolume = (double)volume.Value / 100,
-        AscentEnabled = ascent.Checked, ShowConfigurationDebug = configurationDebug.Checked,
+        AscentEnabled = ascent.Checked, PlatformSpeedMultiplier = (double)platformSpeed.Value, ShowConfigurationDebug = configurationDebug.Checked,
+        CapturePoses = capturePoses.Checked,
         CloudSpeed = (double)cloudSpeed.Value, CloudSize = (double)cloudSize.Value / 100,
+        CloudRandomSpeed = cloudRandomSpeed.Checked,
+        CloudMinSpeed = (double)cloudMinSpeed.Value, CloudMaxSpeed = (double)cloudMaxSpeed.Value,
         CloudCount = (int)cloudCount.Value, CloudTint = cloudTint.Text,
         CloudDirection = cloudDirection.SelectedIndex switch { 1 => "FromLeft", 2 => "FromRight", 3 => "FromTop", 4 => "FromBottom", _ => "Both" },
-        ShowPlayerScore = playerScore.Checked
+        CloudBoxDirection = CloudBoxDirections[Math.Max(0, cloudBoxDirection.SelectedIndex)],
+        UseCloudSpawnBoxes = useCloudSpawnBoxes.Checked,
+        CloudRotation = cloudRotation.Checked,
+        StaggeredCloudArrivals = staggeredCloudArrivals.Checked,
+        ShowPlayerScore = playerScore.Checked,
+        RainCloudSpeed = (double)rainCloudSpeed.Value,
+        RainGardenCloudSpacing = (double)rainGardenCloudSpacing.Value,
+        RainSkyCloudsPerAltitude = (int)rainSkyCloudsPerAltitude.Value,
+        RainUseZoneCloudSpeed = rainUseZoneCloudSpeed.Checked,
+        RainZoneCloudSpeed = (double)rainZoneCloudSpeed.Value
     };
 
     void ChooseCloudTint()
@@ -685,6 +914,22 @@ internal sealed partial class MainForm : Form
         Profile.Settings = ReadSettings(); dirty = true; SavePreferences(); RefreshControls();
     }
 
+    void CloudSpeedRangeChanged(NumericUpDown input)
+    {
+        if (updating) return;
+        updating = true;
+        try { KeepCloudSpeedRangeOrdered(input); }
+        finally { updating = false; }
+        SettingsChanged();
+    }
+
+    void KeepCloudSpeedRangeOrdered(Control input)
+    {
+        if (cloudMinSpeed.Value <= cloudMaxSpeed.Value) return;
+        if (input == cloudMinSpeed) cloudMaxSpeed.Value = cloudMinSpeed.Value;
+        else cloudMinSpeed.Value = cloudMaxSpeed.Value;
+    }
+
     void Browse()
     {
         using var dialog = new OpenFileDialog { Title = "Locate " + game + ".exe", Filter = game + " executable|" + game + ".exe", CheckFileExists = true };
@@ -697,6 +942,11 @@ internal sealed partial class MainForm : Form
     async Task LaunchAsync()
     {
         if (IsOpen || busy) return;
+        if (!ParticipantCodes.IsValid(participantCode.Text))
+        {
+            SetStatus(ParticipantCodes.InvalidMessage, true);
+            return;
+        }
         string? path = GameLocator.Find(game, Profile.ExecutablePath, AppContext.BaseDirectory);
         if (path == null) { Browse(); path = Profile.ExecutablePath; }
         if (path == null || !GameLocator.IsGameBuild(path, game, out _)) return;
@@ -707,7 +957,9 @@ internal sealed partial class MainForm : Form
             string folder = Path.Combine(LocalStore.Root, "Launches"); Directory.CreateDirectory(folder);
             launchConfig = Path.Combine(folder, Guid.NewGuid().ToString("N") + ".json");
             Profile.Settings = ReadSettings();
-            File.WriteAllText(launchConfig, JsonSerializer.Serialize(Profile.Settings.Fields(game), WireJson.Options));
+            var launchSettings = Profile.Settings.Fields(game);
+            launchSettings["masterControlEnabled"] = masterControl.Checked;
+            File.WriteAllText(launchConfig, JsonSerializer.Serialize(launchSettings, WireJson.Options));
             var info = new ProcessStartInfo(path) { WorkingDirectory = Path.GetDirectoryName(path)!, UseShellExecute = false };
             info.ArgumentList.Add("--skysuite-pipe"); info.ArgumentList.Add(pipeName);
             info.ArgumentList.Add("--skysuite-config"); info.ArgumentList.Add(launchConfig);
@@ -732,28 +984,134 @@ internal sealed partial class MainForm : Form
         try
         {
             var result = await current.SendAsync("state");
-            if (client != current || IsDisposed) return;
-            if (result.Ok) { AcceptState(result); SetStatus(state!.Finalizing ? "Saving the completed round…" : "Connected · " + (state.IsXR ? "VR headset" : "Desktop preview")); }
-            else SetStatus(result.Error ?? "The game rejected the state request.", true);
+            if (client != current || IsDisposed || busy)
+            {
+                return;
+            }
+            if (result.Ok)
+            {
+                AcceptState(result);
+                ShowConnectedStatus(result);
+            }
+            else
+            {
+                SetStatus(result.Error ?? "The game rejected the state request.", true);
+            }
         }
         catch (OperationCanceledException) { }
         catch (Exception exception)
         {
-            if (client == current && !IsDisposed)
-                SetStatus(state == null && (DateTime.UtcNow - launchedUtc).TotalSeconds < 20
-                    ? "Connecting…"
-                    : "Controls unavailable: " + exception.Message + " Use a launcher-compatible game build.", true);
+            if (client == current && !IsDisposed && !busy)
+            {
+                if (state?.SceneResetting == true && exception is TimeoutException or IOException)
+                {
+                    SetStatus("Waiting for the scene to finish resetting…");
+                }
+                else
+                {
+                    SetStatus(state == null && (DateTime.UtcNow - launchedUtc).TotalSeconds < 20
+                        ? "Connecting…"
+                        : "Controls unavailable: " + exception.Message + " Use a launcher-compatible game build.", true);
+                }
+            }
         }
         finally { polling = false; if (!IsDisposed) RefreshControls(); }
     }
 
+    void ShowConnectedStatus(GameState result)
+    {
+        if (result.SceneResetting)
+        {
+            string message = result.Finalizing ? "Saving the round before reset…" : "Resetting scene…";
+            if (!result.Finalizing && result.Notice.StartsWith("Waiting for headset tracking", StringComparison.Ordinal))
+            {
+                message = result.Notice;
+            }
+            SetStatus(message);
+        }
+        else if (result.Notice.StartsWith("Scene reset", StringComparison.Ordinal))
+        {
+            bool failed = result.Notice.StartsWith("Scene reset failed", StringComparison.Ordinal) ||
+                result.Notice.StartsWith("Scene reset canceled", StringComparison.Ordinal);
+            SetStatus(result.Notice, failed);
+        }
+        else
+        {
+            SetStatus(result.Finalizing ? "Saving the completed round…" : "Connected · " + (result.IsXR ? "VR headset" : "Desktop preview"));
+        }
+    }
+
+    async Task MasterControlChangedAsync()
+    {
+        if (syncingMasterControl || busy || closingGameForExit || !IsOpen || state?.MasterControlEnabled is not bool confirmed)
+        {
+            return;
+        }
+
+        bool requested = masterControl.Checked;
+        busy = true;
+        RefreshControls();
+        try
+        {
+            var result = await RequestAsync("masterControl", masterControlEnabled: requested);
+            if (result.MasterControlEnabled != requested)
+            {
+                throw new InvalidOperationException("The game did not confirm the Master control change.");
+            }
+            SetStatus(requested ? "Master control enabled." : "Master control disabled.");
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception exception) { SetStatus(exception.Message, true); }
+        finally
+        {
+            busy = false;
+            if (!IsDisposed)
+            {
+                ShowMasterControl(state?.MasterControlEnabled ?? confirmed);
+                RefreshControls();
+            }
+        }
+    }
+
+    void ShowMasterControl(bool enabled)
+    {
+        syncingMasterControl = true;
+        try { masterControl.Checked = enabled; }
+        finally { syncingMasterControl = false; }
+    }
+
     async Task RunActionAsync(string command)
     {
-        if (busy || client == null) return;
+        if (busy || client == null || state?.SceneResetting == true ||
+            (command == "resetScene" && state?.CanResetScene != true))
+        {
+            return;
+        }
         busy = true; RefreshControls();
         try
         {
-            await RequestAsync(command, command == "configure" ? ReadSettings() : null);
+            if (command == "resetScene")
+            {
+                ShowConnectedStatus(await RequestAsync(command));
+                return;
+            }
+            if (command == "configure" && state?.RoundActive == true)
+            {
+                await RequestAsync("configure", ReadSettings(), duringRound: true);
+            }
+            else if (command == "configure")
+            {
+                string code = participantCode.Text;
+                var applied = await ConfigureAsync(ReadSettings(), code);
+                if (!ParticipantCodes.IsConfirmed(code, applied.Settings?.ParticipantCode))
+                {
+                    throw new InvalidOperationException(ParticipantCodeUnconfirmed);
+                }
+            }
+            else
+            {
+                await RequestAsync(command);
+            }
             SetStatus(command switch
             {
                 "configure" => "Applied.",
@@ -771,12 +1129,30 @@ internal sealed partial class MainForm : Form
 
     async Task StartRoundAsync()
     {
-        if (busy || client == null || state?.CanStart != true) return;
+        var currentState = state;
+        if (busy || client == null || currentState?.CanStart != true)
+        {
+            return;
+        }
         busy = true; RefreshControls();
         try
         {
             // Apply explicitly before Start; never send an implicit mid-round change.
-            if (state.CanConfigure) await RequestAsync("configure", ReadSettings());
+            var requested = ReadSettings();
+            string code = participantCode.Text;
+            if (!ParticipantCodes.IsValid(code))
+            {
+                throw new InvalidOperationException(ParticipantCodes.InvalidMessage);
+            }
+            var applied = currentState.CanConfigure ? await ConfigureAsync(requested, code) : currentState;
+            if (!ParticipantCodes.IsConfirmed(code, applied.Settings?.ParticipantCode))
+            {
+                throw new InvalidOperationException(ParticipantCodeUnconfirmed);
+            }
+            if (!requested.CapturePoses && applied.Settings?.ConfirmsCaptureOff != true)
+            {
+                throw new InvalidOperationException(CaptureOffUnconfirmed);
+            }
             var started = await RequestAsync("start");
             SetStatus(started.State == "Playing" ? "Round started." : "The round did not start. " + started.Notice, started.State != "Playing");
         }
@@ -785,10 +1161,20 @@ internal sealed partial class MainForm : Form
         finally { busy = false; if (!IsDisposed) RefreshControls(); }
     }
 
-    async Task<GameState> RequestAsync(string command, GameSettings? values = null)
+    Task<GameState> ConfigureAsync(GameSettings values, string code)
+    {
+        if (!ParticipantCodes.IsValid(code))
+        {
+            throw new InvalidOperationException(ParticipantCodes.InvalidMessage);
+        }
+        return RequestAsync("configure", values, code);
+    }
+
+    async Task<GameState> RequestAsync(string command, GameSettings? values = null, string? code = null,
+        bool duringRound = false, bool? masterControlEnabled = null)
     {
         var current = client ?? throw new IOException("The game is not connected.");
-        var result = await current.SendAsync(command, values, game);
+        var result = await current.SendAsync(command, values, game, code, duringRound, masterControlEnabled);
         if (client != current || IsDisposed) throw new OperationCanceledException();
         if (!result.Ok) throw new InvalidOperationException(result.Error ?? "The game rejected the command.");
         if (command == "configure") dirty = false;
@@ -852,10 +1238,40 @@ internal sealed partial class MainForm : Form
 
     void AcceptState(GameState result)
     {
+        if (result.SceneResetting)
+        {
+            // The new scene may briefly report loading without the existing settings or report.
+            result.ReportPath ??= state?.ReportPath;
+            state = result;
+            RefreshControls();
+            return;
+        }
         state = result;
+        if (!busy && result.MasterControlEnabled is bool masterEnabled)
+        {
+            ShowMasterControl(masterEnabled);
+        }
         if (!dirty && result.Settings != null)
         {
-            result.Settings.Normalize(game); Profile.Settings = result.Settings.Copy(); FillSettings(); SavePreferences();
+            result.Settings.Normalize(game);
+            var settings = result.Settings.CopyToProfile();
+            // Only the launcher operator can change the saved recording choice.
+            settings.CapturePoses = Profile.Settings!.CapturePoses;
+            if (!result.Settings.ReportsStaggeredCloudArrivals)
+            {
+                settings.StaggeredCloudArrivals = Profile.Settings.StaggeredCloudArrivals;
+            }
+            if (!result.Settings.ReportsCloudBoxDirection)
+            {
+                settings.CloudBoxDirection = Profile.Settings.CloudBoxDirection;
+            }
+            if (!result.Settings.ReportsUseCloudSpawnBoxes)
+            {
+                settings.UseCloudSpawnBoxes = Profile.Settings.UseCloudSpawnBoxes;
+            }
+            Profile.Settings = settings;
+            FillSettings();
+            SavePreferences();
         }
         RefreshControls();
     }
@@ -878,12 +1294,44 @@ internal sealed partial class MainForm : Form
 
     void RefreshControls()
     {
+        bool randomSpeed = game == "Cloudreach" && cloudRandomSpeed.Checked;
+        bool zoneSpeed = game == "Rainkeeper" && rainUseZoneCloudSpeed.Checked;
+        if ((game == "Cloudreach" && activeGameSettings.Contains(cloudMinSpeed) != randomSpeed) ||
+            (game == "Rainkeeper" && activeGameSettings.Contains(rainZoneCloudSpeed) != zoneSpeed))
+        {
+            RenderGameSettings();
+            QueueLayoutReconcile();
+        }
         bool open = IsOpen;
-        bool blocked = busy || closingGameForExit;
-        bool configurable = !blocked && (!open || state?.CanConfigure == true && state.State is not ("Playing" or "Paused") && !state.Finalizing);
+        bool resetting = open && state?.SceneResetting == true;
+        bool blocked = busy || closingGameForExit || resetting;
+        bool roundActive = open && state?.RoundActive == true;
+        bool liveConfiguration = roundActive && state?.MasterControlEnabled == true && masterControl.Checked;
+        bool configurable = !blocked && (!open || state?.CanConfigure == true && !state.Finalizing && (!roundActive || liveConfiguration));
+        bool betweenRounds = configurable && !roundActive;
+        bool masterUnavailable = open && state?.WorldReady == true && state.MasterControlEnabled == null;
+        masterControl.Enabled = !blocked && (!open || state?.WorldReady == true && !state.Finalizing && !masterUnavailable);
+        bool captureUnavailable = open && state?.WorldReady == true && !capturePoses.Checked &&
+            state.Settings?.ReportsCapturePoses != true;
+        string code = participantCode.Text;
+        string? appliedCode = state?.Settings?.ParticipantCode;
+        bool codeValid = ParticipantCodes.IsValid(code);
+        bool codeUnavailable = open && state?.WorldReady == true && code.Length > 0 && appliedCode == null;
+        bool codePending = open && !roundActive && appliedCode != null && !ParticipantCodes.IsConfirmed(code, appliedCode);
+        participantCode.Enabled = betweenRounds;
+        participantHelp.Text = !codeValid ? ParticipantCodes.InvalidMessage
+            : codeUnavailable ? "Update the game build or clear the code to start."
+            : ParticipantCodeHelp;
+        participantHelp.ForeColor = codeValid && !codeUnavailable ? Muted : Color.FromArgb(153, 81, 40);
         foreach (var item in settingsControls) item.Enabled = configurable;
+        useCloudSpawnBoxes.Enabled = configurable && (!open || state?.Settings?.ReportsUseCloudSpawnBoxes == true);
+        capturePoses.Enabled = betweenRounds;
+        duration.Enabled = configurable && roundTimer.Checked;
+        cloudSpeed.Enabled = configurable && game == "Cloudreach" && !randomSpeed;
+        cloudMinSpeed.Enabled = cloudMaxSpeed.Enabled = configurable && randomSpeed;
+        rainZoneCloudSpeed.Enabled = configurable && zoneSpeed;
         UpdateTintButton();
-        posture.Enabled = configurable && game != "Cloudreach";
+        posture.Enabled = betweenRounds && game != "Cloudreach";
         ascent.Enabled = configurable;
         dwell.Enabled = configurable && interaction.SelectedIndex != 0;
         hand.Enabled = configurable && interaction.SelectedIndex != 1;
@@ -896,29 +1344,35 @@ internal sealed partial class MainForm : Form
         }
         vr.Enabled = desktop.Enabled = browse.Enabled = !open && !blocked;
         executable.Text = Profile.ExecutablePath == null ? "Build not found. Use Locate build to select the game executable." : "Build: " + Profile.ExecutablePath;
-        apply.Enabled = open && configurable && state != null;
-        launch.Enabled = !open && !blocked;
+        apply.Enabled = open && configurable && (roundActive || codeValid && !codeUnavailable);
+        launch.Enabled = !open && !blocked && codeValid;
         launch.Text = open ? "Game open" : "Launch game";
-        start.Enabled = !blocked && open && state?.CanStart == true && state.WorldReady && !state.Finalizing;
+        start.Enabled = !blocked && open && !roundActive && state?.CanStart == true && state.WorldReady && !state.Finalizing && !captureUnavailable &&
+            codeValid && !codeUnavailable;
         pause.Enabled = !blocked && open && state?.State is "Playing" or "Paused";
         pause.Text = state?.State == "Paused" ? "Resume" : "Pause";
         stop.Enabled = !blocked && open && state?.CanStop == true;
-        calibrate.Enabled = !blocked && open && state?.CanConfigure == true && state.WorldReady && state.HeadTracked;
-        closeGame.Enabled = !blocked && open;
+        resetScene.Enabled = !blocked && open && state?.CanResetScene == true && !state.Finalizing;
+        calibrate.Enabled = !blocked && open && !roundActive && state?.CanConfigure == true && state.WorldReady && state.HeadTracked;
+        closeGame.Enabled = !busy && !closingGameForExit && open;
         report.Enabled = !string.IsNullOrEmpty(state?.ReportPath);
-        settingsHint.Text = open && state?.State is "Playing" or "Paused" ? "Settings locked."
+        settingsHint.Text = resetting ? "Resetting scene…"
             : open && state?.Finalizing == true ? "Saving report…"
-            : open && dirty ? "Changes pending."
+            : masterUnavailable && masterControl.Checked ? MasterControlUnsupported
+            : roundActive && !liveConfiguration ? "Settings locked."
+            : captureUnavailable ? "Update the game build or enable motion recording to start."
+            : open && (dirty || codePending) ? "Changes pending."
             : open ? "Applied."
             : dirty ? "Saved." : "";
         selectedGame.Text = game;
-        stateLabel.Text = !open ? "Not running" : state == null ? "Opening " + game + "…" : state.Finalizing ? "Saving report…" : state.State;
-        stateLabel.ForeColor = state?.State == "Playing" && open ? Teal : Ink;
+        stateLabel.Text = !open ? "Not running" : state == null ? "Opening " + game + "…" : resetting ? "Resetting scene…" : state.Finalizing ? "Saving report…" : state.State;
+        stateLabel.ForeColor = !resetting && state?.State == "Playing" && open ? Teal : Ink;
         metrics.Text = state == null ? "Score: 0     Elapsed: 00:00" : string.Format(CultureInfo.InvariantCulture, "Score: {0}     Elapsed: {1:00}:{2:00}     World targets: {3}", state.Score, (int)state.ElapsedSeconds / 60, (int)state.ElapsedSeconds % 60, state.WorldTargets);
         notice.Text = !open || state == null ? ""
             : state.Notice.StartsWith("Report could not be saved:", StringComparison.Ordinal) ||
               state.Notice.StartsWith("Launch settings could not be loaded:", StringComparison.Ordinal) ||
               state.Notice.StartsWith("Tracking origin changed.", StringComparison.Ordinal) ? state.Notice
+            : resetting ? ""
             : !state.WorldReady ? state.IsXR && !state.HeadTracked ? "Waiting for headset tracking…" : "Loading…"
             : "";
         UpdateStatusLayout();
@@ -951,6 +1405,20 @@ internal sealed partial class MainForm : Form
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) { SetStatus("The report file is not available yet.", true); return; }
         try { Process.Start(new ProcessStartInfo(Path.GetFullPath(path)) { UseShellExecute = true }); }
         catch (Exception exception) { SetStatus("Could not open the report: " + exception.Message, true); }
+    }
+
+    void OpenReportsFolder()
+    {
+        try
+        {
+            string folder = ReportFolders.ForGame(game);
+            Directory.CreateDirectory(folder);
+            using var explorer = Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+        }
+        catch (Exception exception)
+        {
+            SetStatus("Could not open the reports folder: " + exception.Message, true);
+        }
     }
 
     static Panel Card() => new() { BackColor = Color.White, Padding = new Padding(20, 16, 20, 12), Dock = DockStyle.Fill, Margin = Padding.Empty };
@@ -1013,21 +1481,44 @@ internal sealed partial class MainForm : Form
         Add(posture, "posture", s => s.Posture, s => posture.SelectedIndex = game != "Cloudreach" && s.Posture == "Standing" ? 1 : 0,
             s => s.Posture == "LyingDown" ? "Lying down" : s.Posture);
         Add(duration, "round duration", s => s.DurationSeconds, s => duration.Value = (decimal)s.DurationSeconds, s => $"{s.DurationSeconds:0} seconds");
+        Add(roundTimer, "round time limit", s => s.RoundTimerEnabled,
+            s => roundTimer.Checked = s.RoundTimerEnabled, s => s.RoundTimerEnabled ? "On" : "Off");
         Add(interaction, "interaction", s => s.InputMode, s => interaction.SelectedIndex = s.InputMode, s => interaction.Items[s.InputMode]!.ToString()!);
         Add(hand, "controller", s => s.LeftController, s => hand.SelectedIndex = s.LeftController ? 1 : 0, s => s.LeftController ? "Left controller" : "Right controller");
         Add(sound, "soundscape", s => s.AudioChoice, s => sound.SelectedIndex = s.AudioChoice, s => sound.Items[s.AudioChoice]!.ToString()!);
         Add(volume, "audio volume", s => s.AudioVolume, s => volume.Value = (decimal)(s.AudioVolume * 100), s => $"{s.AudioVolume * 100:0}%");
         Add(configurationDebug, "configuration debug panel", s => s.ShowConfigurationDebug, s => configurationDebug.Checked = s.ShowConfigurationDebug, s => s.ShowConfigurationDebug ? "On" : "Off");
+        Add(capturePoses, "motion recording", s => s.CapturePoses,
+            s => capturePoses.Checked = s.CapturePoses, s => s.CapturePoses ? "On" : "Off");
         Add(difficulty, "difficulty", s => s.Difficulty, s => difficulty.SelectedIndex = s.Difficulty, s => difficulty.Items[s.Difficulty]!.ToString()!);
         Add(dwell, "head dwell time", s => s.DwellSeconds, s => dwell.Value = (decimal)s.DwellSeconds, s => $"{s.DwellSeconds:0.0} seconds");
         Add(ascent, "gentle ascent", s => s.AscentEnabled, s => ascent.Checked = s.AscentEnabled, s => s.AscentEnabled ? "On" : "Off");
+        Add(platformSpeed, "platform speed", s => s.PlatformSpeedMultiplier,
+            s => platformSpeed.Value = (decimal)s.PlatformSpeedMultiplier, s => $"{s.PlatformSpeedMultiplier:0.##}×");
         Add(cloudSpeed, "cloud speed", s => s.CloudSpeed, s => cloudSpeed.Value = (decimal)s.CloudSpeed, s => $"{s.CloudSpeed:0.00} m/s");
+        Add(cloudRandomSpeed, "random speed", s => s.CloudRandomSpeed, s => cloudRandomSpeed.Checked = s.CloudRandomSpeed, s => s.CloudRandomSpeed ? "On" : "Off");
+        Add(cloudMinSpeed, "minimum speed", s => s.CloudMinSpeed, s => cloudMinSpeed.Value = (decimal)s.CloudMinSpeed, s => $"{s.CloudMinSpeed:0.00} m/s");
+        Add(cloudMaxSpeed, "maximum speed", s => s.CloudMaxSpeed, s => cloudMaxSpeed.Value = (decimal)s.CloudMaxSpeed, s => $"{s.CloudMaxSpeed:0.00} m/s");
         Add(cloudSize, "cloud size", s => s.CloudSize, s => cloudSize.Value = (decimal)(s.CloudSize * 100), s => $"{s.CloudSize * 100:0}%");
         Add(cloudCount, "cloud density", s => s.CloudCount, s => cloudCount.Value = s.CloudCount, s => $"{s.CloudCount} clouds");
         Add(cloudDirection, "cloud direction", s => s.CloudDirection, s => cloudDirection.SelectedIndex = s.CloudDirection switch { "FromLeft" => 1, "FromRight" => 2, "FromTop" => 3, "FromBottom" => 4, _ => 0 },
             s => s.CloudDirection switch { "FromLeft" => "Left", "FromRight" => "Right", "FromTop" => "Top", "FromBottom" => "Bottom", _ => "Both sides" });
+        Add(cloudBoxDirection, "cloud box direction", s => s.CloudBoxDirection,
+            s => cloudBoxDirection.SelectedIndex = Math.Max(0, Array.IndexOf(CloudBoxDirections, s.CloudBoxDirection)),
+            s => cloudBoxDirection.Items[Math.Max(0, Array.IndexOf(CloudBoxDirections, s.CloudBoxDirection))]!.ToString()!);
+        Add(useCloudSpawnBoxes, "use cloud spawn boxes", s => s.UseCloudSpawnBoxes,
+            s => useCloudSpawnBoxes.Checked = s.UseCloudSpawnBoxes, s => s.UseCloudSpawnBoxes ? "On" : "Off");
         Add(cloudTint, "cloud tint", s => s.CloudTint, s => { cloudTint.Text = s.CloudTint; UpdateTintButton(); }, s => s.CloudTint);
+        Add(cloudRotation, "cloud rotation", s => s.CloudRotation, s => cloudRotation.Checked = s.CloudRotation, s => s.CloudRotation ? "On" : "Off");
+        Add(staggeredCloudArrivals, "staggered cloud arrivals", s => s.StaggeredCloudArrivals,
+            s => staggeredCloudArrivals.Checked = s.StaggeredCloudArrivals, s => s.StaggeredCloudArrivals ? "On" : "Off");
         Add(playerScore, "player score", s => s.ShowPlayerScore, s => playerScore.Checked = s.ShowPlayerScore, s => s.ShowPlayerScore ? "On" : "Off");
+        Add(rainCloudSpeed, "shared cloud speed", s => s.RainCloudSpeed, s => rainCloudSpeed.Value = (decimal)s.RainCloudSpeed, s => $"{s.RainCloudSpeed:0.00} m/s");
+        Add(rainGardenCloudSpacing, "garden cloud spacing", s => s.RainGardenCloudSpacing, s => rainGardenCloudSpacing.Value = (decimal)s.RainGardenCloudSpacing, s => $"{s.RainGardenCloudSpacing:0.#} m");
+        Add(rainSkyCloudsPerAltitude, "sky clouds per altitude", s => s.RainSkyCloudsPerAltitude, s => rainSkyCloudsPerAltitude.Value = s.RainSkyCloudsPerAltitude, s => $"{s.RainSkyCloudsPerAltitude} clouds");
+        Add(rainUseZoneCloudSpeed, "separate watering zone speed", s => s.RainUseZoneCloudSpeed,
+            s => rainUseZoneCloudSpeed.Checked = s.RainUseZoneCloudSpeed, s => s.RainUseZoneCloudSpeed ? "Use separate speed" : "Use shared speed");
+        Add(rainZoneCloudSpeed, "watering zone speed", s => s.RainZoneCloudSpeed, s => rainZoneCloudSpeed.Value = (decimal)s.RainZoneCloudSpeed, s => $"{s.RainZoneCloudSpeed:0.00} m/s");
     }
 
     void RefreshSettingResets()
@@ -1049,7 +1540,11 @@ internal sealed partial class MainForm : Form
         var reset = settingResets[input];
         if (!input.Enabled || !reset.Button.Enabled) return;
         updating = true;
-        try { reset.Restore(GameSettings.Default(game)); }
+        try
+        {
+            reset.Restore(GameSettings.Default(game));
+            if (input == cloudMinSpeed || input == cloudMaxSpeed) KeepCloudSpeedRangeOrdered(input);
+        }
         finally { updating = false; }
         SettingsChanged();
     }

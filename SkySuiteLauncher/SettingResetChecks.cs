@@ -23,7 +23,10 @@ internal sealed partial class MainForm
                 SelectGame(selected);
                 foreach (var test in ResetCases(selected))
                 {
-                    SeedResetProfile(test.Property == nameof(GameSettings.InputMode) ? 0 : 2);
+                    bool randomSpeed = test.Input == cloudRandomSpeed || test.Input == cloudMinSpeed || test.Input == cloudMaxSpeed;
+                    bool zoneSpeed = test.Input == rainZoneCloudSpeed;
+                    SeedResetProfile(test.Property == nameof(GameSettings.InputMode) ? 0 : 2,
+                        randomSpeed, zoneSpeed, timerEnabled: test.Input != roundTimer);
                     var before = ReadSettings();
                     string otherProfiles = OtherResetProfiles();
                     string? executableBefore = Profile.ExecutablePath;
@@ -48,7 +51,13 @@ internal sealed partial class MainForm
                         ResetRequire(cloudTint.Text == "#F5F6E8" && cloudTint.BackColor.ToArgb() == ColorTranslator.FromHtml("#F5F6E8").ToArgb(),
                             "Tint reset did not restore both the hex value and visible swatch");
                     if (test.Input == interaction) ResetRequire(dwell.Enabled && hand.Enabled, "Interaction reset did not re-enable both input settings");
+                    if (test.Input == roundTimer)
+                    {
+                        ResetRequire(duration.Enabled && duration.Value == 90m, "Re-enabling the round limit lost the saved duration");
+                    }
                 }
+                SeedResetProfile(2, timerEnabled: false);
+                CheckResetBlocked(duration, "untimed round");
             }
 
             SelectGame("Cloudreach");
@@ -77,6 +86,7 @@ internal sealed partial class MainForm
                     })
                     {
                         state = locked; RefreshControls(); CheckResetBlocked(duration, locked.State + (locked.Finalizing ? " export" : " lock"));
+                        CheckResetBlocked(roundTimer, locked.State + " timer lock");
                     }
                     foreach (string editableState in new[] { "Ready", "Results" })
                     {
@@ -121,37 +131,65 @@ internal sealed partial class MainForm
     IEnumerable<(Control Input, string Property, object Default)> ResetCases(string selected)
     {
         yield return (duration, nameof(GameSettings.DurationSeconds), 180d);
+        yield return (roundTimer, nameof(GameSettings.RoundTimerEnabled), true);
         yield return (interaction, nameof(GameSettings.InputMode), 2);
         yield return (hand, nameof(GameSettings.LeftController), false);
         yield return (sound, nameof(GameSettings.AudioChoice), 0);
         yield return (volume, nameof(GameSettings.AudioVolume), 0.28d);
+        yield return (capturePoses, nameof(GameSettings.CapturePoses), false);
         yield return (configurationDebug, nameof(GameSettings.ShowConfigurationDebug), false);
         yield return (dwell, nameof(GameSettings.DwellSeconds), 1.5d);
+        yield return (useCloudSpawnBoxes, nameof(GameSettings.UseCloudSpawnBoxes), false);
         if (selected == "Cloudreach")
         {
             yield return (cloudSpeed, nameof(GameSettings.CloudSpeed), 0.12d);
+            yield return (cloudRandomSpeed, nameof(GameSettings.CloudRandomSpeed), false);
+            yield return (cloudMinSpeed, nameof(GameSettings.CloudMinSpeed), 0.08d);
+            yield return (cloudMaxSpeed, nameof(GameSettings.CloudMaxSpeed), 0.22d);
             yield return (cloudSize, nameof(GameSettings.CloudSize), 1d);
             yield return (cloudCount, nameof(GameSettings.CloudCount), 16);
             yield return (cloudTint, nameof(GameSettings.CloudTint), "#F5F6E8");
             yield return (cloudDirection, nameof(GameSettings.CloudDirection), "Both");
+            yield return (cloudRotation, nameof(GameSettings.CloudRotation), true);
+            yield return (staggeredCloudArrivals, nameof(GameSettings.StaggeredCloudArrivals), true);
             yield return (playerScore, nameof(GameSettings.ShowPlayerScore), true);
         }
         else
         {
             yield return (posture, nameof(GameSettings.Posture), "Seated");
             yield return (difficulty, nameof(GameSettings.Difficulty), 0);
-            if (selected == "Skyward") yield return (ascent, nameof(GameSettings.AscentEnabled), true);
+            yield return (cloudBoxDirection, nameof(GameSettings.CloudBoxDirection), "FromLeft");
+            if (selected == "Rainkeeper")
+            {
+                yield return (rainCloudSpeed, nameof(GameSettings.RainCloudSpeed), 0.8d);
+                yield return (rainGardenCloudSpacing, nameof(GameSettings.RainGardenCloudSpacing), 19d);
+                yield return (rainSkyCloudsPerAltitude, nameof(GameSettings.RainSkyCloudsPerAltitude), 8);
+                yield return (rainUseZoneCloudSpeed, nameof(GameSettings.RainUseZoneCloudSpeed), true);
+                yield return (rainZoneCloudSpeed, nameof(GameSettings.RainZoneCloudSpeed), 0.2d);
+            }
+            else
+            {
+                yield return (ascent, nameof(GameSettings.AscentEnabled), true);
+                yield return (platformSpeed, nameof(GameSettings.PlatformSpeedMultiplier), 1d);
+            }
         }
     }
 
-    void SeedResetProfile(int mode)
+    void SeedResetProfile(int mode, bool randomSpeed = false, bool zoneSpeed = false, bool timerEnabled = true)
     {
         Profile.Settings = new GameSettings
         {
-            DurationSeconds = 90, DwellSeconds = game == "Cloudreach" ? 3.5 : 1.8, Difficulty = game == "Cloudreach" ? 0 : 2,
+            DurationSeconds = 90, RoundTimerEnabled = timerEnabled, DwellSeconds = game == "Cloudreach" ? 3.5 : 1.8,
+            Difficulty = game == "Cloudreach" ? 0 : 2,
             InputMode = mode, LeftController = true, Posture = game == "Cloudreach" ? "LyingDown" : "Standing",
-            AudioChoice = 4, AudioVolume = 0.75, AscentEnabled = false, ShowConfigurationDebug = true,
-            CloudSpeed = 0.36, CloudSize = 1.75, CloudCount = 29, CloudTint = "#112233", CloudDirection = "FromTop", ShowPlayerScore = false
+            CloudBoxDirection = "FromRight",
+            AudioChoice = 4, AudioVolume = 0.75, AscentEnabled = false, ShowConfigurationDebug = true, CapturePoses = true,
+            PlatformSpeedMultiplier = 1.7,
+            CloudRotation = false, UseCloudSpawnBoxes = true, StaggeredCloudArrivals = game != "Cloudreach",
+            CloudRandomSpeed = randomSpeed, CloudMinSpeed = 0.16, CloudMaxSpeed = 0.45,
+            CloudSpeed = 0.36, CloudSize = 1.75, CloudCount = 29, CloudTint = "#112233", CloudDirection = "FromTop", ShowPlayerScore = false,
+            RainCloudSpeed = 1.2, RainGardenCloudSpacing = 15.5, RainSkyCloudsPerAltitude = 11,
+            RainUseZoneCloudSpeed = zoneSpeed, RainZoneCloudSpeed = 0.65
         };
         dirty = false; FillSettings(); RefreshControls();
     }

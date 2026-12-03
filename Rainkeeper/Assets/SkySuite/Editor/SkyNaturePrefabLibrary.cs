@@ -13,7 +13,9 @@ namespace SkySuite.Editor
         const string Gallery = "Nature Prefab Gallery";
 
         [MenuItem("SkySuite/World building/Create nature prefab library")]
-        public static void BuildLibrary()
+        public static void BuildLibrary() => BuildPalette();
+
+        static List<GameObject> BuildPalette()
         {
             string game = SkyWorldPrefabExpansion.CurrentGame;
             var pieces = new List<GameObject>();
@@ -33,6 +35,7 @@ namespace SkySuite.Editor
                 Prefabs = pieces.Select(AssetDatabase.GetAssetPath).OrderBy(path => path).ToArray()
             }, true));
             Debug.Log("SKYSUITE_NATURE_PREFABS_READY " + game + " / " + pieces.Count);
+            return pieces;
         }
 
         static void Validate(string game, List<GameObject> pieces)
@@ -54,7 +57,7 @@ namespace SkySuite.Editor
                     prefab.GetComponentsInChildren<MonoBehaviour>(true).Length != 0)
                     throw new InvalidOperationException("Nature models must remain decoration without attached scripts/colliders: " + prefab.name);
             }
-            string root = SkyWorldPrefabUtility.Root(game) + "/Nature/";
+            string root = SkyWorldPrefabUtility.Root(game) + "/";
             foreach (string category in new[] { "Plants", "Rocks", "Props" })
                 if (pieces.Count(piece => AssetDatabase.GetAssetPath(piece).StartsWith(root + category + "/", StringComparison.Ordinal)) != 18)
                     throw new InvalidOperationException("Expected 18 pieces in " + category);
@@ -70,8 +73,7 @@ namespace SkySuite.Editor
         public static void RenderPreviews()
         {
             if (!Application.isBatchMode) throw new InvalidOperationException("Run previews in a batch editor.");
-            BuildLibrary();
-            SkyPalettePreview.RenderLibrary(SkyWorldPrefabExpansion.CurrentGame, "Nature",
+            SkyPalettePreview.RenderLibrary(SkyWorldPrefabExpansion.CurrentGame, BuildPalette(),
                 new[] { "Plants", "Rocks", "Props" }, "nature-previews");
         }
 

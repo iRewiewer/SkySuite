@@ -96,18 +96,23 @@ namespace SkySuite
             text +=
                 "\nInteraction: " + owner.InputModeName +
                 "\nController: " + (owner.Input.UseLeftController ? "Left" : "Right") +
-                "\nRound duration: " + owner.SessionDuration.ToString("0.##", culture) + " s" +
+                "\nPose recording: " + (owner.CapturePoses ? "On" : "Off") +
+                "\nRound duration: " + (owner.RoundTimerEnabled ? owner.SessionDuration.ToString("0.##", culture) + " s" : "No time limit") +
                 (owner.CloudOptions != null ? "\nMark time (head dwell): " : "\nHead dwell: ") + owner.DwellSeconds.ToString("0.##", culture) + " s" +
                 "\nSoundscape: " + SoothingAudio.Labels[owner.Audio.Choice] +
                 "\nAudio volume: " + (owner.Audio.Volume * 100).ToString("0.#", culture) + "%";
             if (owner.CloudOptions != null)
             {
                 var clouds = owner.CloudOptions;
-                text += "\nCloud speed: " + clouds.Speed.ToString("0.##", culture) + " m/s" +
+                string speed = clouds.RandomSpeed
+                    ? clouds.MinSpeed.ToString("0.##", culture) + "–" + clouds.MaxSpeed.ToString("0.##", culture) + " m/s (random)"
+                    : clouds.Speed.ToString("0.##", culture) + " m/s (fixed)";
+                text += "\nCloud speed: " + speed +
                     "\nCloud size: " + (clouds.Size * 100).ToString("0.#", culture) + "%" +
                     "\nCloud density (count): " + clouds.Count +
                     "\nCloud tint: " + clouds.Tint +
                     "\nCloud source: " + clouds.Direction +
+                    "\nCloud rotation: " + (clouds.CloudRotation ? "Faces player" : "Fixed orientation") +
                     "\nPlayer score: " + (clouds.ShowPlayerScore ? "On" : "Off");
             }
             if (owner.SupportsAscent) text += "\nAscent: " + (owner.AscentSetting ? "Gentle rise" : "Rig stays still");

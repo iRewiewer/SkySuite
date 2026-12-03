@@ -1,4 +1,5 @@
 using System;
+using System.Text.RegularExpressions;
 using Cloudreach;
 using Newtonsoft.Json.Linq;
 
@@ -8,24 +9,36 @@ namespace SkySuite
     {
         public static readonly string[] Directions = { "Both", "FromLeft", "FromRight", "FromTop", "FromBottom" };
         public float Speed = 0.12f, Size = 1;
+        public bool RandomSpeed;
+        public float MinSpeed = 0.08f, MaxSpeed = 0.22f;
         public int Count = 16;
         public string Tint = "#F5F6E8", Direction = "Both";
         public bool ShowPlayerScore = true;
+        public bool CloudRotation = true;
+        public bool StaggeredCloudArrivals = true;
 
         public CloudreachOptions Copy() => (CloudreachOptions)MemberwiseClone();
         public void CopyFrom(CloudreachOptions source)
         {
             Speed = source.Speed; Size = source.Size; Count = source.Count;
+            RandomSpeed = source.RandomSpeed; MinSpeed = source.MinSpeed; MaxSpeed = source.MaxSpeed;
             Tint = source.Tint; Direction = source.Direction; ShowPlayerScore = source.ShowPlayerScore;
+            CloudRotation = source.CloudRotation;
+            StaggeredCloudArrivals = source.StaggeredCloudArrivals;
         }
     }
 
     /// <summary>Validated settings shared by launch files and between-session commands.</summary>
     public sealed class SkyLaunchSettings
     {
+        // Unity cannot represent every whole unit above this value in a float.
+        public const float MaximumScalarTuning = 1 << 24;
+        public const int MaximumCloudreachCloudCount = 512;
         public float DurationSeconds, DwellSeconds, AudioVolume;
         public int Difficulty, InputMode, AudioChoice;
-        public bool LeftController, AscentEnabled, ShowConfigurationDebug;
+        public bool LeftController, AscentEnabled, ShowConfigurationDebug, RoundTimerEnabled, CapturePoses;
+        public string ParticipantCode;
+        public bool UseCloudSpawnBoxes;
         public CloudPosture Posture;
         public CloudreachOptions CloudOptions;
 
@@ -34,6 +47,10 @@ namespace SkySuite
             var settings = new SkyLaunchSettings
             {
                 DurationSeconds = game.SessionDuration,
+                RoundTimerEnabled = game.RoundTimerEnabled,
+                UseCloudSpawnBoxes = game.UseCloudSpawnBoxes,
+                CapturePoses = game.CapturePoses,
+                ParticipantCode = game.ParticipantCode ?? string.Empty,
                 DwellSeconds = game.DwellSeconds,
                 Difficulty = game.Difficulty,
                 InputMode = game.InputMode,
@@ -45,8 +62,12 @@ namespace SkySuite
                 ShowConfigurationDebug = game.ShowConfigurationDebug,
                 CloudOptions = game.CloudOptions?.Copy()
             };
-            settings.DurationSeconds = Number(values, "durationSeconds", settings.DurationSeconds, 10, 1800);
-            settings.DwellSeconds = Number(values, "dwellSeconds", settings.DwellSeconds, game.MinimumDwellSeconds, game.MaximumDwellSeconds);
+            settings.DurationSeconds = Number(values, "durationSeconds", settings.DurationSeconds, 10, MaximumScalarTuning);
+            settings.RoundTimerEnabled = Boolean(values, "roundTimerEnabled", settings.RoundTimerEnabled);
+            settings.UseCloudSpawnBoxes = Boolean(values, "useCloudSpawnBoxes", settings.UseCloudSpawnBoxes);
+            settings.CapturePoses = Boolean(values, "capturePoses", settings.CapturePoses);
+            settings.ParticipantCode = ReadParticipantCode(values, settings.ParticipantCode);
+            settings.DwellSeconds = Number(values, "dwellSeconds", settings.DwellSeconds, game.MinimumDwellSeconds, MaximumScalarTuning);
             settings.Difficulty = Integer(values, "difficulty", settings.Difficulty, 0, 2);
             settings.InputMode = Integer(values, "inputMode", settings.InputMode, 0, 2);
             settings.LeftController = Boolean(values, "leftController", settings.LeftController);
@@ -69,7 +90,8 @@ namespace SkySuite
                 if (!game.SupportsAscent) throw new ArgumentException("This game does not have an ascent setting.");
                 settings.AscentEnabled = Boolean(values, "ascentEnabled", settings.AscentEnabled);
             }
-            string[] cloudKeys = { "cloudSpeed", "cloudSize", "cloudCount", "cloudTint", "cloudDirection", "showPlayerScore" };
+            string[] cloudKeys = { "cloudSpeed", "cloudRandomSpeed", "cloudMinSpeed", "cloudMaxSpeed",
+                "cloudSize", "cloudCount", "cloudTint", "cloudDirection", "showPlayerScore", "cloudRotation", "staggeredCloudArrivals" };
             if (settings.CloudOptions == null)
             {
                 foreach (string key in cloudKeys)
@@ -78,10 +100,17 @@ namespace SkySuite
             else
             {
                 var clouds = settings.CloudOptions;
-                clouds.Speed = Number(values, "cloudSpeed", clouds.Speed, 0.02f, 1);
-                clouds.Size = Number(values, "cloudSize", clouds.Size, 0.4f, 2.5f);
-                clouds.Count = Integer(values, "cloudCount", clouds.Count, 4, 48);
+                clouds.Speed = Number(values, "cloudSpeed", clouds.Speed, 0.02f, MaximumScalarTuning);
+                clouds.RandomSpeed = Boolean(values, "cloudRandomSpeed", clouds.RandomSpeed);
+                clouds.MinSpeed = Number(values, "cloudMinSpeed", clouds.MinSpeed, 0.02f, MaximumScalarTuning);
+                clouds.MaxSpeed = Number(values, "cloudMaxSpeed", clouds.MaxSpeed, 0.02f, MaximumScalarTuning);
+                if (clouds.MinSpeed > clouds.MaxSpeed)
+                    throw new ArgumentException("Minimum cloud speed must be at or below the maximum cloud speed.");
+                clouds.Size = Number(values, "cloudSize", clouds.Size, 0.4f, MaximumScalarTuning);
+                clouds.Count = Integer(values, "cloudCount", clouds.Count, 4, MaximumCloudreachCloudCount);
                 clouds.ShowPlayerScore = Boolean(values, "showPlayerScore", clouds.ShowPlayerScore);
+                clouds.CloudRotation = Boolean(values, "cloudRotation", clouds.CloudRotation);
+                clouds.StaggeredCloudArrivals = Boolean(values, "staggeredCloudArrivals", clouds.StaggeredCloudArrivals);
                 if (values["cloudTint"] != null)
                 {
                     var token = values["cloudTint"];
@@ -129,7 +158,7 @@ namespace SkySuite
             return (int)value;
         }
 
-        static bool Boolean(JObject values, string name, bool fallback)
+        internal static bool Boolean(JObject values, string name, bool fallback)
         {
             var token = values[name];
             if (token == null) return fallback;
@@ -137,11 +166,31 @@ namespace SkySuite
             return (bool)token;
         }
 
+        static string ReadParticipantCode(JObject values, string fallback)
+        {
+            var token = values["participantCode"];
+            if (token == null)
+            {
+                return fallback;
+            }
+
+            var code = token.Type == JTokenType.String ? (string)token : null;
+            if (code == null || !Regex.IsMatch(code, @"\A[A-Za-z0-9_-]{0,32}\z"))
+            {
+                throw new ArgumentException("participantCode must be blank or contain up to 32 letters, numbers, hyphens or underscores.");
+            }
+            return code;
+        }
+
         public static JObject Snapshot(SkyGameBase game)
         {
             var settings = new JObject
             {
                 ["durationSeconds"] = game.SessionDuration,
+                ["roundTimerEnabled"] = game.RoundTimerEnabled,
+                ["useCloudSpawnBoxes"] = game.UseCloudSpawnBoxes,
+                ["capturePoses"] = game.CapturePoses,
+                ["participantCode"] = game.ParticipantCode ?? string.Empty,
                 ["dwellSeconds"] = game.DwellSeconds,
                 ["difficulty"] = game.Difficulty,
                 ["inputMode"] = game.InputMode,
@@ -156,11 +205,16 @@ namespace SkySuite
             {
                 var clouds = game.CloudOptions;
                 settings["cloudSpeed"] = clouds.Speed;
+                settings["cloudRandomSpeed"] = clouds.RandomSpeed;
+                settings["cloudMinSpeed"] = clouds.MinSpeed;
+                settings["cloudMaxSpeed"] = clouds.MaxSpeed;
                 settings["cloudSize"] = clouds.Size;
                 settings["cloudCount"] = clouds.Count;
                 settings["cloudTint"] = clouds.Tint;
                 settings["cloudDirection"] = clouds.Direction;
                 settings["showPlayerScore"] = clouds.ShowPlayerScore;
+                settings["cloudRotation"] = clouds.CloudRotation;
+                settings["staggeredCloudArrivals"] = clouds.StaggeredCloudArrivals;
             }
             return settings;
         }

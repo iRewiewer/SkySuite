@@ -80,7 +80,8 @@ internal sealed partial class MainForm
             try
             {
                 if (cloudSpeed.Visible != (selected == "Cloudreach") || difficulty.Visible != (selected != "Cloudreach") ||
-                    playerScore.Visible != (selected == "Cloudreach") || ascent.Visible != (selected == "Skyward") || !dwell.Visible)
+                    playerScore.Visible != (selected == "Cloudreach") || ascent.Visible != (selected == "Skyward") ||
+                    platformSpeed.Visible != (selected == "Skyward") || !dwell.Visible)
                     throw new InvalidOperationException("The wrong game settings are visible for " + selected);
                 LayoutChecks.Verify(this);
             }

@@ -15,6 +15,8 @@ namespace SkySuite.Editor
     /// <summary>Missing-only prefab creation. Never regenerates source art or the playable scene.</summary>
     public static class SkyWorldPrefabUtility
     {
+        internal const string ModelsFolder = "Assets/SkySuite/Art/Models";
+
         public static string Root(string game) => "Assets/" + game + "/Prefabs/WorldBuilding";
         public static void EnsureFolder(string path)
         {
@@ -45,7 +47,7 @@ namespace SkySuite.Editor
 
         public static GameObject ModelPiece(string name, string sourceModel, float width, SkyPrefabPivot pivot = SkyPrefabPivot.Centre)
         {
-            string path = "Assets/Cloudreach/Art/Models/" + sourceModel + ".fbx";
+            string path = ModelsFolder + "/" + sourceModel + ".fbx";
             var source = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             if (!source) throw new InvalidOperationException("Missing source model: " + path);
             var root = new GameObject(name);
@@ -171,7 +173,7 @@ namespace SkySuite.Editor
             if (!File.Exists(path)) throw new InvalidOperationException("Build the prefab library first.");
             if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) EditorSceneManager.OpenScene(path);
         }
-        static string GalleryPath(string game, string name) => "Assets/" + game + "/Scenes/" + game + " " + name + ".unity";
+        static string GalleryPath(string game, string name) => "Assets/" + game + "/Scenes/Galleries/" + game + " " + name + ".unity";
 
         public static Bounds PlacementBounds(GameObject root)
         {

@@ -377,9 +377,10 @@ namespace SkySuite.Editor
 
             public PlantAssets(string game)
             {
-                string nature = SkyWorldPrefabUtility.Root(game) + "/Nature";
-                Folder = nature + "/Plants"; meshes = nature + "/Meshes";
-                string materials = nature + "/Materials";
+                string root = SkyWorldPrefabUtility.Root(game);
+                Folder = root + "/Plants";
+                meshes = root + "/Support/Nature/Meshes";
+                string materials = root + "/Support/Nature/Materials";
                 Material Color(string name, byte r, byte g, byte b) => SkyWorldPrefabUtility.ColorMaterial(materials, "Plant " + name, new Color32(r, g, b, 255));
                 Stem = Color("stem green", 91, 112, 65); Green = Color("leaf green", 103, 132, 76);
                 DeepGreen = Color("deep foliage", 64, 96, 62); Sage = Color("sage", 141, 158, 120);

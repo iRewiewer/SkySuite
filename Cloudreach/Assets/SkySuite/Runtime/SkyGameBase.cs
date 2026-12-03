@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Cloudreach;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.InputSystem;
 using UnityEngine.XR;
 using UnityEngine.XR.OpenXR;
@@ -26,6 +27,7 @@ namespace SkySuite
         public GameObject[] CloudModels;
         public GameObject BirdModel, PlantModel;
         public float SessionDuration=180, DwellSeconds=1.5f;
+        public bool RoundTimerEnabled = true;
         public int Difficulty;
         public int InputMode=2;
         public bool CapturePoses=true;
@@ -70,6 +72,24 @@ namespace SkySuite
         object calibrationSnapshot, settingsSnapshot;
         Task exportWrite;
         int droppedPoses,droppedEvents;
+        SkyRoundJournal roundJournal;
+        SkyRoundQuality roundQuality;
+        string reportFolder;
+        double roundStartedRealtime, activeSeconds, pausedSeconds, nextTrackingSample;
+        double RoundWallSeconds => Time.realtimeSinceStartupAsDouble - roundStartedRealtime;
+        object environmentSnapshot;
+        readonly Dictionary<string, Opportunity> opportunities = new Dictionary<string, Opportunity>();
+        int nextOpportunityId;
+        int openedOpportunities, selectedOpportunities, censoredOpportunities;
+        int controllerAttempts, controllerSelections, dwellStarts, dwellSelections, dwellInterruptions;
+
+        sealed class Opportunity
+        {
+            public int Id;
+            public SkyTarget Target;
+            public int Modes;
+            public double StartedActiveSeconds;
+        }
         LineRenderer controllerLine, dwellRing;
         GameObject headDot;
         bool finalizing;
@@ -77,8 +97,27 @@ namespace SkySuite
         public float GazeProgress{get;private set;}
         public int InputChoice=>InputMode;
         public bool Finalizing=>finalizing;
-        public bool CanConfigure=>WorldReady && !IsPlaying && State!=SkySessionState.Paused && !finalizing;
-        public bool CanStartSession=>CanConfigure && (!Input.IsXR || Input.HeadTracked);
+        sealed class SceneResetState
+        {
+            public int BuildIndex;
+            public JObject Settings;
+            public string ReportPath;
+        }
+
+        static SceneResetState pendingSceneReset;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ClearPendingSceneReset() => pendingSceneReset = null;
+
+        public bool MasterControlEnabled { get; private set; }
+        public bool UseCloudSpawnBoxes { get; private set; }
+        public bool SceneResetting { get; private set; }
+        public bool CanResetScene => SettingsReady && gameObject.scene.buildIndex >= 0;
+        bool RoundInProgress => IsPlaying || State == SkySessionState.Paused;
+        bool SettingsReady => WorldReady && !SceneResetting && !finalizing;
+        public bool CanConfigureBetweenRounds => SettingsReady && !RoundInProgress;
+        public bool CanConfigure => SettingsReady && (!RoundInProgress || MasterControlEnabled);
+        public bool CanStartSession => CanConfigureBetweenRounds && (!Input.IsXR || Input.HeadTracked);
         public bool LauncherControlled{get;private set;}
 
         protected abstract void CreateWorld();
@@ -87,7 +126,9 @@ namespace SkySuite
         protected virtual void SessionEnded(string reason){}
         protected virtual void WorldRecalibrated(){}
         protected virtual void GameSettingsChanged(bool initializing){}
-        protected virtual bool CanSelect(SkyTarget target,bool gaze)=>true;
+        protected virtual bool CanSelect(SkyTarget target,bool gaze)=>target && !target.Marked;
+        protected virtual bool CanScoreTarget(SkyTarget target, bool gaze) => CanSelect(target, gaze);
+        protected virtual object DescribeTarget(SkyTarget target) => null;
         protected abstract void SelectTarget(SkyTarget target,string method);
         public virtual Dictionary<string,object> AdditionalSettings()=>new Dictionary<string,object>();
 
@@ -101,14 +142,32 @@ namespace SkySuite
             if(!bridge)bridge=gameObject.AddComponent<SkyOperatorBridge>();
             bridge.Game=this;
             LauncherControlled=!string.IsNullOrWhiteSpace(SkyLauncherConnection.Argument("--skysuite-pipe"));
-            gameObject.AddComponent<SkyLauncherConnection>().Initialize(bridge);
-            string configPath=SkyLauncherConnection.Argument("--skysuite-config");
-            if(!string.IsNullOrEmpty(configPath))
+            var reset = pendingSceneReset;
+            if (reset != null && reset.BuildIndex == gameObject.scene.buildIndex)
             {
-                try{ApplySettings(SkyLaunchSettings.Resolve(this,JObject.Parse(File.ReadAllText(configPath))),true);}
+                pendingSceneReset = null;
+                SceneResetting = true;
+                LastReportPath = reset.ReportPath;
+            }
+            else
+            {
+                reset = null;
+            }
+            SkyLauncherConnection.Bind(bridge);
+            string configPath=SkyLauncherConnection.Argument("--skysuite-config");
+            if (reset != null || !string.IsNullOrEmpty(configPath))
+            {
+                try
+                {
+                    var values = reset?.Settings ?? JObject.Parse(File.ReadAllText(configPath));
+                    var settings = SkyLaunchSettings.Resolve(this, values);
+                    MasterControlEnabled = SkyLaunchSettings.Boolean(values, "masterControlEnabled", false);
+                    ApplySettings(settings, true);
+                }
                 catch(Exception exception)
                 {
-                    Notice="Launch settings could not be loaded: "+exception.Message;
+                    SceneResetting = false;
+                    Notice = (reset != null ? "Scene reset failed: " : "Launch settings could not be loaded: ") + exception.Message;
                     Debug.LogError(Notice);yield break;
                 }
             }
@@ -122,20 +181,43 @@ namespace SkySuite
             Menu.Refresh();
             SubsystemManager.GetSubsystems(subsystems);
             foreach(var subsystem in subsystems)subsystem.trackingOriginUpdated+=OriginChanged;
+            if (SceneResetting)
+            {
+                SceneResetting = false;
+                Notice = "Scene reset. Ready for a new round.";
+            }
             Debug.Log("SKYSUITE_WORLD_READY "+GameTitle+" | session has not started");
         }
 
         void Update()
         {
-            if(!WorldReady)return;
+            if (!WorldReady || SceneResetting)
+            {
+                return;
+            }
             float delta=Time.unscaledDeltaTime;
+            if (IsPlaying)
+            {
+                activeSeconds += delta;
+                SampleTrackingQuality(delta);
+            }
+            else if (State == SkySessionState.Paused)
+            {
+                pausedSeconds += delta;
+            }
             WorldTime+=delta;TickWorld(delta);
             if(IsPlaying)
             {
-                SessionTime=Math.Min(SessionDuration,SessionTime+delta);
+                double updatedTime = SessionTime + delta;
+                // Shortening a live round can end it immediately without rewriting time already played.
+                SessionTime = RoundTimerEnabled ? Math.Max(SessionTime, Math.Min(SessionDuration, updatedTime)) : updatedTime;
                 foreach(var target in targets)if(target && !exposureStarts.ContainsKey(target.Id) && (CanSelect(target,false) || CanSelect(target,true)))exposureStarts[target.Id]=SessionTime;
+                RefreshOpportunities();
                 if(Input.IsXR && !Input.HeadTracked)EndSession("HeadTrackingLost");
-                else if(SessionTime>=SessionDuration)EndSession("TimerElapsed");
+                else if (RoundTimerEnabled && SessionTime >= SessionDuration)
+                {
+                    EndSession("TimerElapsed");
+                }
             }
             if(Input.EndRequested && (IsPlaying || State==SkySessionState.Paused))EndSession("UserEnded");
             if(Input.StartRequested){if(State==SkySessionState.Paused)ResumeSession();else if(IsPlaying)PauseSession();else StartSession();}
@@ -144,20 +226,10 @@ namespace SkySuite
             if(keyboard?.pKey.wasPressedThisFrame==true){if(IsPlaying)PauseSession();else if(State==SkySessionState.Paused)ResumeSession();}
             if(keyboard?.oKey.wasPressedThisFrame==true && !IsPlaying && !string.IsNullOrEmpty(LastReportPath))Application.OpenURL(new Uri(LastReportPath).AbsoluteUri);
             ProcessPointers();
-            if(IsPlaying && CapturePoses && Time.realtimeSinceStartupAsDouble>=lastPose)
+            if (IsPlaying && CapturePoses && Time.realtimeSinceStartupAsDouble >= lastPose)
             {
-                lastPose=Time.realtimeSinceStartupAsDouble+0.05;
-                if(poses.Count<20000)
-                    poses.Add(new{SessionSeconds=SessionTime,WorldSeconds=WorldTime,HeadTracked=Input.HeadTracked,HeadTrackingState=Input.HeadTrackingState,
-                        ControllerTracked=Input.ControllerTracked,ControllerConnected=Input.ControllerConnected,ControllerTrackingState=Input.ControllerTrackingState,
-                        PointerTracked=Input.PointerTracked,PointerPoseSource=Input.PointerPoseSource,
-                        InputSource=Input.IsXR?"OpenXR":"DesktopSimulation",ControllerSide=Input.ControllerSide,
-                        HeadPosition=Input.HeadTracked?Input.Head.transform.position:(Vector3?)null,HeadRotation=Input.HeadTracked?Input.Head.transform.rotation:(Quaternion?)null,
-                        ControllerPosition=Input.ControllerTracked?Input.ControllerPosition:(Vector3?)null,ControllerRotation=Input.ControllerTracked?Input.ControllerRotation:(Quaternion?)null,
-                        PointerOrigin=Input.PointerTracked?Input.PointerRay.origin:(Vector3?)null,PointerDirection=Input.PointerTracked?Input.PointerRay.direction:(Vector3?)null,
-                        GazeTarget=gazeTarget?gazeTarget.Id:null,PointerTarget=pointerTarget?pointerTarget.Id:null,GazeProgress,TriggerPressed=Input.TriggerDown,
-                        Targets=targets.Where(t=>t).ToDictionary(t=>t.Id,t=>t.transform.position)});
-                else droppedPoses++;
+                lastPose = Time.realtimeSinceStartupAsDouble + 0.05;
+                CapturePoseSample(delta);
             }
             if(Time.realtimeSinceStartupAsDouble>=menuRefresh){Menu.Refresh();menuRefresh=Time.realtimeSinceStartupAsDouble+0.2;}
         }
@@ -165,31 +237,78 @@ namespace SkySuite
         public void StartSession()
         {
             if(!CanStartSession)return;
+            Notice = "Round in progress.";
             State=SkySessionState.Playing;Score=0;SuccessfulSelections=0;SessionTime=0;startedUtc=DateTime.UtcNow;sessionId=Guid.NewGuid().ToString("N");
             LastReportPath=null;observations.Clear();events.Clear();poses.Clear();exposureStarts.Clear();gazeTarget=null;GazeProgress=0;droppedPoses=droppedEvents=0;
+            roundStartedRealtime = Time.realtimeSinceStartupAsDouble;
+            activeSeconds = pausedSeconds = nextTrackingSample = lastPose = 0;
+            roundQuality = new SkyRoundQuality();
+            opportunities.Clear();
+            nextOpportunityId = openedOpportunities = selectedOpportunities = censoredOpportunities = 0;
+            controllerAttempts = controllerSelections = dwellStarts = dwellSelections = dwellInterruptions = 0;
             foreach(var target in targets)if(target && (CanSelect(target,false) || CanSelect(target,true)))exposureStarts[target.Id]=0;
-            calibrationSnapshot=new{Position=WorldFrame.position,Rotation=WorldFrame.rotation,HeadPosition=Input.Head.transform.position,HeadRotation=Input.Head.transform.rotation,
-                Coordinates="Unity world meters; quaternion x,y,z,w; calibrated +Z forward, +X right, +Y up"};
-            settingsSnapshot=new{Game=GameTitle,Posture=Posture.ToString(),Difficulty,SessionDuration,DwellSeconds,InputMode=InputModeName,
-                Controller=Input.ControllerSide,Audio=SoothingAudio.Labels[Audio.Choice],AudioVolume=Audio.Volume,ShowConfigurationDebug,Additional=AdditionalSettings()};
+            calibrationSnapshot = new
+            {
+                Position = WorldFrame.position,
+                Rotation = WorldFrame.rotation,
+                HeadPosition = CapturePoses ? Input.Head.transform.position : (Vector3?)null,
+                HeadRotation = CapturePoses ? Input.Head.transform.rotation : (Quaternion?)null,
+                Coordinates = "Unity world meters; quaternion x,y,z,w; calibrated +Z forward, +X right, +Y up"
+            };
+            settingsSnapshot=new{Game=GameTitle,Posture=Posture.ToString(),Difficulty,SessionDuration,RoundTimerEnabled,DwellSeconds,CapturePoses,InputMode=InputModeName,
+                Controller=Input.ControllerSide,Audio=SoothingAudio.Labels[Audio.Choice],AudioVolume=Audio.Volume,ShowConfigurationDebug,MasterControlEnabled,UseCloudSpawnBoxes,Additional=AdditionalSettings()};
+            environmentSnapshot = new
+            {
+                UnityVersion = Application.unityVersion,
+                Scene = gameObject.scene.name,
+                Platform = Application.platform,
+                InputSource = Input.IsXR ? "OpenXR" : "DesktopSimulation",
+                OpenXRRuntime = Input.IsXR ? OpenXRRuntime.name : null,
+                GraphicsApi = SystemInfo.graphicsDeviceType,
+                CameraVerticalFieldOfView = Input.Head.fieldOfView,
+                CameraFarClipMetres = Input.Head.farClipPlane,
+                StereoRendering = Input.Head.stereoEnabled,
+                CapturePoses
+            };
+            reportFolder = SkyRoundQuality.CreateFolderPath(Application.persistentDataPath, startedUtc, sessionId);
+            roundJournal = new SkyRoundJournal(reportFolder, sessionId);
+            WriteRound("round_start", new
+            {
+                Game = GameTitle, GameVersion = Application.version, StartedUtc = startedUtc,
+                ParticipantCode, CapturePoses, Settings = settingsSnapshot, Calibration = calibrationSnapshot,
+                Environment = environmentSnapshot, InputSource = Input.IsXR ? "OpenXR" : "DesktopSimulation"
+            });
             LogEvent("SessionStarted",new{ExistingWorldTargets=targets.Count,WorldSeconds=WorldTime});
-            SessionStarted();Menu.SetVisible(false);
+            SessionStarted();
+            RefreshOpportunities();
+            Menu.SetVisible(false);
             Debug.Log("SKYSUITE_SESSION_STARTED "+GameTitle+" "+sessionId);
         }
         public void PauseSession()
         {
-            if(!IsPlaying)return;LogEvent("SessionPaused");State=SkySessionState.Paused;gazeTarget=null;GazeProgress=0;
+            if (!IsPlaying)
+            {
+                return;
+            }
+            EndHeadDwell("Paused");
+            CloseAllOpportunities("Paused");
+            LogEvent("SessionPaused");
+            State = SkySessionState.Paused;
             Notice="Session paused. The world continues moving.";Menu.SetVisible(true);
         }
         public void ResumeSession()
         {
             if(State!=SkySessionState.Paused || (Input.IsXR && !Input.HeadTracked))return;
             State=SkySessionState.Playing;foreach(var target in targets)if(target)exposureStarts[target.Id]=SessionTime;
-            gazeTarget=null;GazeProgress=0;LogEvent("SessionResumed");Menu.SetVisible(false);
+            gazeTarget=null;GazeProgress=0;LogEvent("SessionResumed");
+            RefreshOpportunities();
+            Menu.SetVisible(false);
         }
         public void EndSession(string reason="UserEnded")
         {
             if(!IsPlaying && State!=SkySessionState.Paused)return;
+            EndHeadDwell(reason);
+            CloseAllOpportunities("RoundEnded");
             LogEvent("SessionEnded",new{Reason=reason,Score,SuccessfulSelections});
             SessionEnded(reason);
             State=SkySessionState.Results;gazeTarget=null;GazeProgress=0;
@@ -214,7 +333,6 @@ namespace SkySuite
             if(!Input || !WorldFrame)return;
             Input.transform.position+=worldDelta;WorldFrame.position+=worldDelta;
             if(Menu && Menu.Panel)Menu.Panel.position+=worldDelta;
-            LogEvent("ExperienceTranslated",new{WorldDelta=worldDelta,FramePosition=WorldFrame.position});
         }
         public void CyclePosture()
         {
@@ -229,15 +347,61 @@ namespace SkySuite
         public void CycleDwell(){if(!IsPlaying && State!=SkySessionState.Paused)DwellSeconds=DwellSeconds<1.25f?1.5f:DwellSeconds<1.75f?2:1;}
         public string InputModeName=>InputMode==0?"Controller trigger":InputMode==1?"Head-reticle dwell":"Head dwell + trigger";
 
+        public void SetMasterControl(bool enabled)
+        {
+            if (!WorldReady)
+            {
+                throw new InvalidOperationException("Master control is available after the game is ready.");
+            }
+            if (MasterControlEnabled == enabled)
+            {
+                return;
+            }
+            MasterControlEnabled = enabled;
+            LogEvent("MasterControlChanged", new { Enabled = enabled });
+        }
+
         public void Configure(JObject values)
         {
-            if(!CanConfigure)throw new InvalidOperationException("Settings are available only between sessions, after the game is ready.");
-            ApplySettings(SkyLaunchSettings.Resolve(this,values),false);
+            if (!CanConfigure)
+            {
+                throw new InvalidOperationException("Settings are available between rounds or during a round with Master control enabled.");
+            }
+
+            var settings = SkyLaunchSettings.Resolve(this, values);
+            JObject previous = null;
+            if (RoundInProgress)
+            {
+                if (!string.Equals(settings.ParticipantCode, ParticipantCode ?? string.Empty, StringComparison.Ordinal) ||
+                    settings.CapturePoses != CapturePoses || settings.Posture != Posture)
+                {
+                    throw new InvalidOperationException("Participant code, motion recording and posture stay fixed during a round.");
+                }
+                previous = SkyLaunchSettings.Snapshot(this);
+                if (settings.InputMode != InputMode || settings.DwellSeconds != DwellSeconds)
+                {
+                    EndHeadDwell("SettingsChanged");
+                }
+            }
+
+            ApplySettings(settings, false);
+            if (previous != null)
+            {
+                var applied = SkyLaunchSettings.Snapshot(this);
+                if (!JToken.DeepEquals(previous, applied))
+                {
+                    LogEvent("SettingsChanged", new { Previous = previous, Applied = applied });
+                }
+            }
         }
         void ApplySettings(SkyLaunchSettings settings,bool initializing)
         {
             bool postureChanged=Posture!=settings.Posture;
             SessionDuration=settings.DurationSeconds;DwellSeconds=settings.DwellSeconds;
+            RoundTimerEnabled = settings.RoundTimerEnabled;
+            UseCloudSpawnBoxes = settings.UseCloudSpawnBoxes;
+            CapturePoses = settings.CapturePoses;
+            ParticipantCode = settings.ParticipantCode;
             Difficulty=settings.Difficulty;InputMode=settings.InputMode;Input.UseLeftController=settings.LeftController;
             Posture=settings.Posture;Audio.SetChoice(settings.AudioChoice);Audio.SetVolume(settings.AudioVolume);
             ShowConfigurationDebug=settings.ShowConfigurationDebug;
@@ -247,10 +411,68 @@ namespace SkySuite
             if(!initializing && postureChanged){Input.SetDesktopPosture(Posture);Calibrate();}
             Menu?.Refresh();
         }
+        public void RequestSceneReset()
+        {
+            if (!CanResetScene)
+            {
+                throw new InvalidOperationException("Scene reset is available once the game is ready and any previous report is saved.");
+            }
+
+            SceneResetting = true;
+            StartCoroutine(ResetSceneAfterExport());
+        }
+
+        IEnumerator ResetSceneAfterExport()
+        {
+            bool hadActiveRound = RoundInProgress;
+            // Acknowledge the command before collecting or exporting a potentially large round.
+            yield return null;
+            if (hadActiveRound)
+            {
+                EndSession("SceneReset");
+            }
+
+            // Keep the old scene and operator connection available until its report finishes.
+            while (finalizing)
+            {
+                yield return null;
+            }
+            if (hadActiveRound && string.IsNullOrEmpty(LastReportPath))
+            {
+                SceneResetting = false;
+                Notice = "Scene reset canceled because the current round report could not be saved.";
+                yield break;
+            }
+
+            var settings = SkyLaunchSettings.Snapshot(this);
+            settings["masterControlEnabled"] = MasterControlEnabled;
+            int buildIndex = gameObject.scene.buildIndex;
+            pendingSceneReset = new SceneResetState { BuildIndex = buildIndex, Settings = settings, ReportPath = LastReportPath };
+
+            try
+            {
+                if (SceneManager.LoadSceneAsync(buildIndex, LoadSceneMode.Single) == null)
+                {
+                    throw new InvalidOperationException("Unity could not load the current scene.");
+                }
+            }
+            catch (Exception exception)
+            {
+                pendingSceneReset = null;
+                SceneResetting = false;
+                Notice = "Scene reset failed: " + exception.Message;
+                Debug.LogException(exception);
+            }
+        }
+
         public void RequestQuit()
         {
             if(IsPlaying || State==SkySessionState.Paused)EndSession("GameClosed");
-            StartCoroutine(QuitAfterExport());
+            var quit = QuitAfterExport();
+            if (!SceneResetting || !SkyLauncherConnection.TryRunOnConnection(quit))
+            {
+                StartCoroutine(quit);
+            }
         }
         IEnumerator QuitAfterExport()
         {
@@ -267,23 +489,223 @@ namespace SkySuite
             var existing=instance.GetComponentsInChildren<Collider>().Where(c=>c.enabled).ToArray();
             if(existing.Length==0){var bounds=SkyArt.LocalBounds(instance);var collider=instance.AddComponent<BoxCollider>();collider.center=bounds.center;collider.size=Vector3.Max(bounds.size,Vector3.one*0.03f);}
             foreach(var item in instance.GetComponentsInChildren<Transform>())item.gameObject.layer=9;
-            targets.Add(target);createdAt[target.Id]=WorldTime;if(IsPlaying)exposureStarts[target.Id]=SessionTime;return target;
+            targets.Add(target);
+            createdAt[target.Id] = WorldTime;
+            if (IsPlaying)
+            {
+                exposureStarts[target.Id] = SessionTime;
+            }
+            LogEvent("TargetRegistered", new { TargetId = target.Id, TargetKind = target.Kind, TargetIndex = target.Index });
+            return target;
         }
-        protected void UnregisterTarget(SkyTarget target)
-        {if(!target)return;targets.Remove(target);exposureStarts.Remove(target.Id);createdAt.Remove(target.Id);if(gazeTarget==target){gazeTarget=null;GazeProgress=0;}}
+        protected void UnregisterTarget(SkyTarget target, string endReason = "Departed", bool censored = false)
+        {
+            if (!target)
+            {
+                return;
+            }
+            if (gazeTarget == target)
+            {
+                EndHeadDwell(censored ? endReason : "TargetDeparted");
+            }
+            CloseOpportunity(target.Id, endReason, censored);
+            LogEvent("TargetUnregistered", new { TargetId = target.Id, TargetKind = target.Kind, TargetIndex = target.Index });
+            targets.Remove(target);
+            exposureStarts.Remove(target.Id);
+            createdAt.Remove(target.Id);
+        }
         protected void MakeAvailable(SkyTarget target){if(target && IsPlaying)exposureStarts[target.Id]=SessionTime;}
         protected void Award(SkyTarget target,int points,string method,object detail=null)
         {
-            if(!IsPlaying || !target || target.Marked)return;
+            if(!IsPlaying || !target)return;
             target.Marked=true;Score+=points;SuccessfulSelections++;
             double available=exposureStarts.TryGetValue(target.Id,out var value)?value:SessionTime;
-            observations.Add(new{TargetId=target.Id,Kind=target.Kind,Points=points,Method=method,SessionSeconds=SessionTime,WorldSeconds=WorldTime,
+            bool hadOpportunity = opportunities.TryGetValue(target.Id, out var opportunity);
+            var observation = new{TargetId=target.Id,Kind=target.Kind,Points=points,Method=method,SessionSeconds=SessionTime,WorldSeconds=WorldTime,
+                OpportunityId = hadOpportunity ? (int?)opportunity.Id : null,
+                TimeFromOpportunitySeconds = hadOpportunity ? Math.Max(0d, activeSeconds - opportunity.StartedActiveSeconds) : (double?)null,
                 WorldCreatedSeconds=createdAt.TryGetValue(target.Id,out var born)?born:WorldTime,AvailableSessionSeconds=available,
-                TimeToSelection=SessionTime-available,WorldPosition=target.transform.position,CalibratedPosition=WorldFrame.InverseTransformPoint(target.transform.position),Detail=detail});
+                TimeToSelection=SessionTime-available,WorldPosition=target.transform.position,CalibratedPosition=WorldFrame.InverseTransformPoint(target.transform.position),Detail=detail};
+            observations.Add(observation);
+            WriteRound("selection", observation);
+            CloseOpportunity(target.Id, "Selected", false);
             LogEvent("TargetSelected",new{TargetId=target.Id,Points=points,Method=method});
         }
         protected void LogEvent(string type,object data=null)
-        {if(IsPlaying || State==SkySessionState.Paused){if(events.Count<50000)events.Add(new{Type=type,SessionSeconds=SessionTime,WorldSeconds=WorldTime,Data=data});else droppedEvents++;}}
+        {
+            if (!IsPlaying && State != SkySessionState.Paused)
+            {
+                return;
+            }
+            var entry = new { Type = type, SessionSeconds = SessionTime, WorldSeconds = WorldTime, Data = data };
+            WriteRound("event", entry);
+            if (events.Count < 50000)
+            {
+                events.Add(entry);
+            }
+            else
+            {
+                droppedEvents++;
+            }
+        }
+
+        void WriteRound(string kind, object data)
+        {
+            roundJournal?.Write(kind, activeSeconds, RoundWallSeconds, WorldTime, data);
+        }
+
+        void SampleTrackingQuality(float delta)
+        {
+            roundQuality.Observe(delta, Input.HeadTracked, Input.ControllerTracked, Input.PointerTracked);
+            if (RoundWallSeconds < nextTrackingSample)
+            {
+                return;
+            }
+
+            nextTrackingSample = RoundWallSeconds + 1d;
+            WriteRound("tracking", new
+            {
+                InputSource = Input.IsXR ? "OpenXR" : "DesktopSimulation",
+                Input.ControllerSide, Input.HeadTracked, Input.HeadTrackingState, Input.ControllerConnected,
+                Input.ControllerTracked, Input.ControllerTrackingState, Input.PointerTracked, Input.PointerPoseSource,
+                UnscaledFrameSeconds = delta
+            });
+        }
+
+        void CapturePoseSample(float delta)
+        {
+            var sample = new
+            {
+                SessionSeconds = SessionTime, WorldSeconds = WorldTime, ActiveSeconds = activeSeconds, WallSeconds = RoundWallSeconds,
+                UnscaledFrameSeconds = delta, Input.HeadTracked, Input.HeadTrackingState, Input.ControllerTracked,
+                Input.ControllerConnected, Input.ControllerTrackingState, Input.PointerTracked, Input.PointerPoseSource,
+                InputSource = Input.IsXR ? "OpenXR" : "DesktopSimulation", Input.ControllerSide,
+                HeadPosition = Input.HeadTracked ? Input.Head.transform.position : (Vector3?)null,
+                HeadRotation = Input.HeadTracked ? Input.Head.transform.rotation : (Quaternion?)null,
+                ControllerPosition = Input.ControllerTracked ? Input.ControllerPosition : (Vector3?)null,
+                ControllerRotation = Input.ControllerTracked ? Input.ControllerRotation : (Quaternion?)null,
+                PointerOrigin = Input.PointerTracked ? Input.PointerRay.origin : (Vector3?)null,
+                PointerDirection = Input.PointerTracked ? Input.PointerRay.direction : (Vector3?)null,
+                RigPosition = Input.transform.position, RigRotation = Input.transform.rotation,
+                WorldFramePosition = WorldFrame.position, WorldFrameRotation = WorldFrame.rotation,
+                GazeTarget = gazeTarget ? gazeTarget.Id : null, PointerTarget = pointerTarget ? pointerTarget.Id : null,
+                GazeProgress, TriggerPressed = Input.TriggerDown,
+                Targets = targets.Where(target => target).ToDictionary(target => target.Id, target => target.transform.position)
+            };
+            WriteRound("pose", sample);
+            if (poses.Count < 20000)
+            {
+                poses.Add(sample);
+            }
+            else
+            {
+                droppedPoses++;
+            }
+        }
+
+        void RefreshOpportunities()
+        {
+            foreach (var target in targets)
+            {
+                if (!target)
+                {
+                    continue;
+                }
+                int modes = 0;
+                if (InputMode != 1 && CanScoreTarget(target, false))
+                {
+                    modes |= 1;
+                }
+                if (InputMode != 0 && CanScoreTarget(target, true))
+                {
+                    modes |= 2;
+                }
+                if (opportunities.TryGetValue(target.Id, out var current))
+                {
+                    if (current.Modes == modes)
+                    {
+                        continue;
+                    }
+                    CloseOpportunity(target.Id, modes == 0 ? "Ineligible" : "InputModesChanged", modes != 0);
+                }
+                if (modes == 0)
+                {
+                    continue;
+                }
+
+                var opportunity = new Opportunity { Id = ++nextOpportunityId, Target = target, Modes = modes, StartedActiveSeconds = activeSeconds };
+                opportunities.Add(target.Id, opportunity);
+                openedOpportunities++;
+                WriteRound("opportunity_open", new
+                {
+                    OpportunityId = opportunity.Id, TargetId = target.Id, TargetKind = target.Kind, TargetIndex = target.Index,
+                    InputModes = OpportunityModes(modes), TargetPosition = target.transform.position,
+                    CalibratedTargetPosition = WorldFrame.InverseTransformPoint(target.transform.position), Context = DescribeTarget(target)
+                });
+            }
+        }
+
+        static string OpportunityModes(int modes) => modes == 3 ? "Both" : modes == 1 ? "ControllerTrigger" : "HeadDwell";
+
+        void CloseOpportunity(string targetId, string reason, bool censored)
+        {
+            if (!opportunities.TryGetValue(targetId, out var opportunity))
+            {
+                return;
+            }
+            ReportOpportunityEnd(targetId, opportunity, reason, censored);
+            opportunities.Remove(targetId);
+        }
+
+        void CloseAllOpportunities(string reason)
+        {
+            foreach (var entry in opportunities)
+            {
+                ReportOpportunityEnd(entry.Key, entry.Value, reason, true);
+            }
+            opportunities.Clear();
+        }
+
+        void ReportOpportunityEnd(string targetId, Opportunity opportunity, string reason, bool censored)
+        {
+            if (reason == "Selected")
+            {
+                selectedOpportunities++;
+            }
+            if (censored)
+            {
+                censoredOpportunities++;
+            }
+            var target = opportunity.Target;
+            WriteRound("opportunity_close", new
+            {
+                OpportunityId = opportunity.Id, TargetId = targetId,
+                TargetKind = target ? target.Kind : null, TargetIndex = target ? (int?)target.Index : null,
+                InputModes = OpportunityModes(opportunity.Modes), EndReason = reason,
+                opportunity.StartedActiveSeconds, DurationSeconds = Math.Max(0d, activeSeconds - opportunity.StartedActiveSeconds),
+                Censored = censored, Context = target ? DescribeTarget(target) : null
+            });
+        }
+
+        void EndHeadDwell(string reason)
+        {
+            if (!gazeTarget)
+            {
+                return;
+            }
+            var target = gazeTarget;
+            dwellInterruptions++;
+            LogEvent("HeadDwellEnded", new
+            {
+                TargetId = target.Id, EndReason = reason,
+                OpportunityId = opportunities.TryGetValue(target.Id, out var opportunity) ? (int?)opportunity.Id : null,
+                HeldSeconds = Math.Max(0d, Time.realtimeSinceStartupAsDouble - gazeSince),
+                Progress = GazeProgress
+            });
+            gazeTarget = null;
+            GazeProgress = 0;
+        }
+
 
         void ProcessPointers()
         {
@@ -313,15 +735,86 @@ namespace SkySuite
             }
             if(menuHover){menuHover.Hover(false);menuHover=null;}
             if(!IsPlaying){gazeTarget=null;GazeProgress=0;DrawReticle(0,false);return;}
-            if(InputMode!=1 && Input.TriggerDown && pointerTarget && !pointerTarget.Marked && CanSelect(pointerTarget,false))
-                SelectTarget(pointerTarget,"ControllerTrigger");
-            var seen=headHit?gazeHit.collider.GetComponentInParent<SkyTarget>():null;
-            if(InputMode==0 || !seen || seen.Marked || !CanSelect(seen,true))seen=null;
-            if(seen!=gazeTarget){gazeTarget=seen;gazeSince=Time.realtimeSinceStartupAsDouble;GazeProgress=0;}
-            if(gazeTarget)
+            bool dwellTargetSelectedByTrigger = false;
+            if (InputMode != 1 && Input.TriggerDown)
             {
-                GazeProgress=Mathf.Clamp01((float)((Time.realtimeSinceStartupAsDouble-gazeSince)/DwellSeconds));
-                if(GazeProgress>=1){var selected=gazeTarget;gazeTarget=null;GazeProgress=0;SelectTarget(selected,"HeadDwell");}
+                var attempted = pointerTarget;
+                var offer = attempted && opportunities.TryGetValue(attempted.Id, out var offered) ? (int?)offered.Id : null;
+                bool canInteract = attempted && CanSelect(attempted, false);
+                var context = attempted ? DescribeTarget(attempted) : null;
+                int before = SuccessfulSelections;
+                if (canInteract)
+                {
+                    SelectTarget(attempted, "ControllerTrigger");
+                }
+                bool selected = SuccessfulSelections > before;
+                controllerAttempts++;
+                if (selected)
+                {
+                    controllerSelections++;
+                    dwellTargetSelectedByTrigger = attempted == gazeTarget;
+                }
+                string outcome = selected ? "Selected" : !hasPointer ? "PointerUnavailable" : !attempted ? "NoTarget" :
+                    canInteract ? "NoScore" : "Ineligible";
+                LogEvent("ControllerTriggerAttempt", new
+                {
+                    TargetId = attempted ? attempted.Id : null, OpportunityId = offer, Outcome = outcome,
+                    Input.ControllerTracked, Input.PointerTracked, Input.PointerPoseSource, Context = context
+                });
+            }
+
+            var seen = headHit ? gazeHit.collider.GetComponentInParent<SkyTarget>() : null;
+            if (InputMode == 0 || !seen || !CanSelect(seen, true))
+            {
+                seen = null;
+            }
+            if (seen != gazeTarget)
+            {
+                if (gazeTarget)
+                {
+                    EndHeadDwell(dwellTargetSelectedByTrigger ? "SelectedByAnotherInput" :
+                        seen ? "TargetChanged" : Input.HeadTracked ? "LostEligibleTarget" : "HeadTrackingLost");
+                }
+                gazeTarget = seen;
+                gazeSince = Time.realtimeSinceStartupAsDouble;
+                GazeProgress = 0f;
+                if (seen)
+                {
+                    dwellStarts++;
+                    LogEvent("HeadDwellStarted", new
+                    {
+                        TargetId = seen.Id,
+                        OpportunityId = opportunities.TryGetValue(seen.Id, out var offer) ? (int?)offer.Id : null
+                    });
+                }
+            }
+            if (gazeTarget)
+            {
+                double heldSeconds = Time.realtimeSinceStartupAsDouble - gazeSince;
+                GazeProgress = Mathf.Clamp01((float)(heldSeconds / DwellSeconds));
+                if (GazeProgress >= 1f)
+                {
+                    var selected = gazeTarget;
+                    var offer = opportunities.TryGetValue(selected.Id, out var offered) ? (int?)offered.Id : null;
+                    int before = SuccessfulSelections;
+                    gazeTarget = null;
+                    GazeProgress = 0f;
+                    SelectTarget(selected, "HeadDwell");
+                    bool scored = SuccessfulSelections > before;
+                    if (scored)
+                    {
+                        dwellSelections++;
+                    }
+                    else
+                    {
+                        dwellInterruptions++;
+                    }
+                    LogEvent("HeadDwellEnded", new
+                    {
+                        TargetId = selected.Id, OpportunityId = offer, EndReason = scored ? "Selected" : "ThresholdWithoutScore",
+                        HeldSeconds = heldSeconds, Progress = 1f
+                    });
+                }
             }
             DrawReticle(GazeProgress,gazeTarget);
         }
@@ -346,28 +839,109 @@ namespace SkySuite
         }
         async void Export(string reason)
         {
-            finalizing=true;
+            finalizing = true;
             try
             {
-                var record=new{SchemaVersion="2.0",Game=GameTitle,Version=Application.version,SessionId=sessionId,ParticipantCode,StartedUtc=startedUtc,EndedUtc=DateTime.UtcNow,
-                    EndReason=reason,ElapsedSeconds=SessionTime,Score,SuccessfulSelections,Settings=settingsSnapshot,Calibration=calibrationSnapshot,
-                    InputSource=Input.IsXR?"OpenXR":"DesktopSimulation",OpenXRRuntime=Input.IsXR?OpenXRRuntime.name:"Unavailable in desktop simulation",
-                    Observations=observations.ToArray(),Events=events.ToArray(),Poses=poses.ToArray(),Telemetry=new{RequestedHz=20,PoseLimit=20000,StoredSamples=poses.Count,DroppedPoseSamples=droppedPoses,DroppedEvents=droppedEvents,
-                        Interpretation="Raw task observations. Head direction is not eye tracking; controller pose is not anatomical arm motion. Unmarked scenic departures carry no score penalty."}};
-                string json=CloudreachSerialization.ToJson(record);
-                string folder=Path.Combine(Application.persistentDataPath,"Sessions",startedUtc.ToString("yyyyMMdd_HHmmss",CultureInfo.InvariantCulture)+"_"+sessionId);
-                string html="<!doctype html><meta charset='utf-8'><title>"+GameTitle+" session</title><style>body{font:17px system-ui;background:#eef4ef;color:#214541;max-width:900px;margin:50px auto;padding:30px}h1{font-weight:500}pre{white-space:pre-wrap;font-size:13px;background:white;padding:24px;border-radius:20px}a{color:#286d60}</style><h1>"+GameTitle+" session</h1><p>Points: <b>"+Score+"</b> · Marked: "+SuccessfulSelections+" · Elapsed: "+SessionTime.ToString("0.0",CultureInfo.InvariantCulture)+" seconds</p><p><a href='session.json'>Full JSON with raw telemetry</a></p><p>Head dwell and controller-trigger selections are labelled separately. This is a descriptive task record.</p><pre>"+System.Net.WebUtility.HtmlEncode(CloudreachSerialization.ToJson(new{Settings=settingsSnapshot,Observations=observations.ToArray()}))+"</pre>";
-                exportWrite=Task.Run(()=>{Directory.CreateDirectory(folder);File.WriteAllText(Path.Combine(folder,"session.json"),json);File.WriteAllText(Path.Combine(folder,"report.html"),html);});
+                double finishedWall = RoundWallSeconds;
+                DateTime endedUtc = DateTime.UtcNow;
+                var summary = new
+                {
+                    EndReason = reason, EndedUtc = endedUtc, ElapsedSeconds = SessionTime,
+                    ActiveSeconds = activeSeconds, PausedSeconds = pausedSeconds, WallSeconds = finishedWall,
+                    Score, SuccessfulSelections
+                };
+                var quality = roundQuality.Snapshot();
+                var gameplay = new
+                {
+                    OpportunitiesOpened = openedOpportunities, OpportunitiesSelected = selectedOpportunities,
+                    OpportunitiesCensored = censoredOpportunities,
+                    ClosedWithoutSelection = openedOpportunities - selectedOpportunities - censoredOpportunities,
+                    ControllerTriggerAttempts = controllerAttempts, ControllerTriggerSelections = controllerSelections,
+                    HeadDwellsStarted = dwellStarts, HeadDwellSelections = dwellSelections, HeadDwellInterruptions = dwellInterruptions
+                };
+                var record = new Dictionary<string, object>
+                {
+                    ["SchemaVersion"] = "2.1", ["Game"] = GameTitle, ["Version"] = Application.version,
+                    ["SessionId"] = sessionId, ["ParticipantCode"] = ParticipantCode, ["StartedUtc"] = startedUtc, ["EndedUtc"] = endedUtc,
+                    ["EndReason"] = reason, ["ElapsedSeconds"] = SessionTime, ["Score"] = Score, ["SuccessfulSelections"] = SuccessfulSelections,
+                    ["Settings"] = settingsSnapshot, ["Calibration"] = calibrationSnapshot, ["Environment"] = environmentSnapshot,
+                    ["InputSource"] = Input.IsXR ? "OpenXR" : "DesktopSimulation",
+                    ["OpenXRRuntime"] = Input.IsXR ? OpenXRRuntime.name : "Unavailable in desktop simulation",
+                    ["Timing"] = new { ActiveSeconds = activeSeconds, PausedSeconds = pausedSeconds, WallSeconds = finishedWall },
+                    ["TrackingQuality"] = quality, ["GameplayMetrics"] = gameplay,
+                    ["Observations"] = observations.ToArray(), ["Events"] = events.ToArray(), ["Poses"] = poses.ToArray(),
+                    ["Telemetry"] = new
+                    {
+                        CapturePoses, RequestedHz = 20, PoseLimit = 20000, StoredSamples = poses.Count,
+                        DroppedPoseSamples = droppedPoses, DroppedEvents = droppedEvents,
+                        Interpretation = "Head pointing, controller-device motion, and system eligibility describe the task. The headset ray is not eye tracking."
+                    }
+                };
+
+                var journal = roundJournal;
+                roundJournal = null;
+                var journalWrite = journal.Complete(activeSeconds, finishedWall, WorldTime, summary);
+                string folder = reportFolder;
+                string gameTitle = GameTitle;
+                string scoreSummary = $"Points: <b>{Score}</b> · Marked: {SuccessfulSelections} · Elapsed: {SessionTime.ToString("0.0", CultureInfo.InvariantCulture)} seconds";
+                var htmlDetails = new { Settings = settingsSnapshot, GameplayMetrics = gameplay, TrackingQuality = quality, Observations = observations.ToArray() };
+                bool journalComplete = false;
+
+                // Export captures the finished pose and score before a game's results transition resets the world.
+                exportWrite = Task.Run(async () =>
+                {
+                    var status = await journalWrite.ConfigureAwait(false);
+                    string journalPath = Path.Combine(folder, SkyRoundJournal.FileName);
+                    journalComplete = status.EndRecordWritten && journal.DroppedRecords == 0;
+                    record["Journal"] = new
+                    {
+                        File = File.Exists(journalPath) ? SkyRoundJournal.FileName : null,
+                        Complete = journalComplete, status.EndRecordWritten, status.WrittenRecords,
+                        journal.DroppedRecords, status.Error
+                    };
+                    Directory.CreateDirectory(folder);
+                    File.WriteAllText(Path.Combine(folder, "session.json"), CloudreachSerialization.ToJson(record));
+                    string title = System.Net.WebUtility.HtmlEncode(gameTitle);
+                    string journalLink = File.Exists(journalPath)
+                        ? "<p><a href='round.jsonl'>Round event and telemetry log</a></p>"
+                        : "";
+                    string html = "<!doctype html><meta charset='utf-8'><title>" + title + " session</title>" +
+                        "<style>body{font:17px system-ui;background:#eef4ef;color:#214541;max-width:900px;margin:50px auto;padding:30px}" +
+                        "h1{font-weight:500}pre{white-space:pre-wrap;font-size:13px;background:white;padding:24px;border-radius:20px}" +
+                        "a{color:#286d60}</style><h1>" + title + " session</h1><p>" + scoreSummary + "</p>" +
+                        "<p><a href='session.json'>Full JSON report</a></p>" + journalLink +
+                        "<p>System eligibility and device tracking describe task performance.</p><pre>" +
+                        System.Net.WebUtility.HtmlEncode(CloudreachSerialization.ToJson(htmlDetails)) + "</pre>";
+                    File.WriteAllText(Path.Combine(folder, "report.html"), html);
+                });
                 await exportWrite;
-                LastReportPath=Path.Combine(folder,"report.html");Notice="Report saved locally. Press O to open it.";Debug.Log("SKYSUITE_REPORT "+LastReportPath);
+                LastReportPath = Path.Combine(folder, "report.html");
+                Notice = journalComplete
+                    ? "Report saved locally. Press O to open it."
+                    : "Report saved. Some round log records could not be written.";
+                Debug.Log("SKYSUITE_REPORT " + LastReportPath);
             }
-            catch(Exception exception){Notice="Report could not be saved: "+exception.Message;Debug.LogException(exception);}
-            finally{finalizing=false;}
+            catch (Exception exception)
+            {
+                Notice = "Report could not be saved: " + exception.Message;
+                Debug.LogException(exception);
+            }
+            finally
+            {
+                finalizing = false;
+            }
         }
         void OriginChanged(XRInputSubsystem subsystem)
         {if(IsPlaying || State==SkySessionState.Paused)EndSession("TrackingOriginChanged");Notice="Tracking origin changed. Recalibrate before starting.";}
         void OnApplicationFocus(bool focus){if(!focus && !LauncherControlled && Input && Input.IsXR && IsPlaying)PauseSession();}
         void OnApplicationQuit(){if(IsPlaying || State==SkySessionState.Paused)EndSession("ApplicationQuit");if(exportWrite!=null)try{exportWrite.Wait(2000);}catch(Exception exception){Debug.LogWarning(exception.Message);}}
-        void OnDestroy(){foreach(var subsystem in subsystems)subsystem.trackingOriginUpdated-=OriginChanged;}
+        void OnDestroy()
+        {
+            roundJournal?.Complete(activeSeconds, RoundWallSeconds, WorldTime);
+            foreach (var subsystem in subsystems)
+            {
+                subsystem.trackingOriginUpdated -= OriginChanged;
+            }
+        }
     }
 }

@@ -4,12 +4,13 @@ Open **SkySuite > World building > Open expanded prefab gallery** to preview the
 new pieces. **Create expanded prefab library** creates missing assets without
 overwriting existing prefabs or the original world-building library.
 
-Optional [prefab motion scripts](../Assets/Skyward/Prefabs/scripts/README.md)
-are in `Assets/Skyward/Prefabs/scripts`. Add them manually to the placement root of
+Optional [prefab motion scripts](../Assets/Skyward/Runtime/PrefabMotion/README.md)
+are in `Assets/Skyward/Runtime/PrefabMotion`. Add them manually to the placement root of
 a scene instance or prefab variant when motion is wanted; the supplied assets
 remain static.
 
-The 51 added prefabs are in `Assets/Skyward/Prefabs/WorldBuilding/Expanded`:
+Find the 51 expanded prefabs in the category folders under
+`Assets/Skyward/Prefabs/WorldBuilding`.
 
 | Category | Count |
 | --- | ---: |
@@ -51,7 +52,7 @@ Keep these fields outside Home/Scenery: they do not take part in Skyward's movin
 scenery or platform ascent. Their Terrain colliders are intentional; the floating
 island pieces remain collider-free.
 
-Each provided field has its own TerrainData asset under `Expanded/TerrainData`.
+Each provided field has its own TerrainData asset under `Support/Expanded/TerrainData`.
 Instances of the same prefab share that asset. Before sculpting an independent
 copy, duplicate its TerrainData in the Project window and assign the copy to both
 the instance's **Terrain** and **TerrainCollider** components. Duplicating only the

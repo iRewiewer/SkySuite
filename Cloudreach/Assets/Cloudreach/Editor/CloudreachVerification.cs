@@ -11,7 +11,7 @@ namespace Cloudreach.Editor
         {
             EditorSceneManager.OpenScene(CloudreachBuild.ScenePath);
             var game=Object.FindFirstObjectByType<CloudreachGame>();
-            game.FlightIslandPrefab=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Cloudreach/Prefabs/FloatingIsland.prefab");
+            game.FlightIslandPrefab=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Cloudreach/Prefabs/Legacy/FloatingIsland.prefab");
             if(!game.FlightIslandPrefab)throw new System.InvalidOperationException("Floating island prefab is missing");
             if(!game.OverrideExercise){game.MaxActiveTargets=4;game.SpawnDelay=4;game.DriftSpeed=0.08f;}
             foreach(var transform in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include,FindObjectsSortMode.None))

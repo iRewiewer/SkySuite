@@ -1,22 +1,36 @@
-# Original audio choices
+# SkySuite music
 
-All clips in Assets/Cloudreach/Audio/Resources are original procedural synthesis. They contain no downloaded samples, existing compositions, or field recordings. They can be shared across Cloudreach, Rainkeeper and Skyward.
+The three games use the same offline soundscape choices. Saved soundscape slots
+1 and 2 now play the two licensed tracks below.
 
-| Resource name | Sound | Format |
+| Soundscape | Resource | Loop length |
 |---|---|---|
-| HarpGarden | Slow original pentatonic harp-like plucks with soft circular echoes | 36 s, stereo, 22.05 kHz, 16-bit PCM |
-| ForestDawn | Filtered rustling air with sparse synthesized birdsong | 36 s, stereo, 22.05 kHz, 16-bit PCM |
-| GentleStream | Continuous flowing-water noise and soft resonant burbles | 36 s, stereo, 22.05 kHz, 16-bit PCM |
-| CloudreachWind | Quiet soft wind from the earlier prototype | 16 s, mono, 44.1 kHz, 16-bit PCM |
+| Harp Garden | `HarpGarden` · original harp-like synthesis | 36 s |
+| Kalimba Relaxation Music | `KalimbaRelaxation` · Kevin MacLeod | 68.8 s |
+| Meditation Impromptu 01 | `MeditationImpromptu01` · Kevin MacLeod | 71.2 s |
+| Soft Wind | `CloudreachWind` · original wind synthesis | 16 s |
 
-The three new loops are approximately 3.2 MB each. Noise is generated as a repeating period with filters settled across the boundary; note tails and echoes wrap into the same loop. They are designed for continuous playback without a fade-to-silence gap.
+[Kalimba Relaxation Music](https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1900039)
+and [Meditation Impromptu 01](https://www.incompetech.com/music/royalty-free/index.html?isrc=USUAN1100163)
+are by Kevin MacLeod (incompetech.com), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+SkySuite uses excerpts, crossfades the loop seams, levels the audio, and
+converts it to 16-bit stereo PCM at 22.05 kHz. Each game includes the credit
+file under `<Game>_Data/StreamingAssets/Audio Credits.txt` in a Windows build.
 
-Load by name, for example Resources.Load<AudioClip>("HarpGarden"). Start with AudioSource Loop on, Spatial Blend 0, Pitch 1, Volume around **0.25** for the new choices and **0.08** for the older wind. Keep selection feedback on a separate AudioSource. Final mix and preference decisions belong to listening in the actual game/headset. Codec padding may affect looping, so preserve PCM/uncompressed loading if checking a seam.
+### Reproduce the audio
 
-Regenerate the new choices from the Cloudreach folder:
+The WAVs are in the Unity projects. A normal game build needs no audio download.
+To regenerate Harp Garden, run `python SourceArt/generate_suite_audio.py` from
+the Cloudreach project. The original wind uses `SourceArt/generate_audio.py`.
 
-    & 'G:\Blender\4.4\python\bin\python.exe' 'SourceArt\generate_suite_audio.py'
+To rebuild the licensed loops, install FFmpeg and download the original MP3s
+from the source pages above. Save them as `KalimbaRelaxation.mp3` and
+`MeditationImpromptu01.mp3` in the same directory, then run:
 
-suite_audio_manifest.json records finite samples, peak/RMS levels, format, sample boundary steps, and file hashes. Checks are numerical only; the clips were not presented as real harp performances or natural field recordings.
+```powershell
+python SourceArt/generate_suite_audio.py --licensed-sources <directory>
+```
 
-The older wind is regenerated with generate_audio.py; its original numerical check is audio_validation.json.
+The licensed-input option preserves the current Harp Garden WAV.
+`suite_audio_manifest.json` records source hashes, excerpt ranges, output hashes,
+peak and RMS levels, and sample steps at each loop boundary.

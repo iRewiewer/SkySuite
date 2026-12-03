@@ -14,8 +14,9 @@ import sys
 import wave
 
 SOURCE = Path(__file__).resolve().parent
-ROOT = run_path(str(SOURCE / 'project_paths.py'))['PROJECT']
-OUTPUT = ROOT / 'Assets' / 'Cloudreach' / 'Audio' / 'Resources' / 'CloudreachWind.wav'
+paths = run_path(str(SOURCE / 'project_paths.py'))
+ROOT = paths['PROJECT']
+OUTPUT = paths['AUDIO_RESOURCES'] / 'CloudreachWind.wav'
 RATE = 44100
 SECONDS = 16
 COUNT = RATE * SECONDS

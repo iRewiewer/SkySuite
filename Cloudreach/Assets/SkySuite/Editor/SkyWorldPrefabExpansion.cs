@@ -22,7 +22,9 @@ namespace SkySuite.Editor
         }
 
         [MenuItem("SkySuite/World building/Create expanded prefab library")]
-        public static void BuildLibrary()
+        public static void BuildLibrary() => BuildPalette();
+
+        internal static List<GameObject> BuildPalette()
         {
             string game = CurrentGame;
             var pieces = new List<GameObject>();
@@ -42,6 +44,7 @@ namespace SkySuite.Editor
                 Prefabs = pieces.Select(AssetDatabase.GetAssetPath).OrderBy(path => path).ToArray(), Valid = true
             }, true));
             Debug.Log("SKYSUITE_EXPANDED_PREFABS_READY " + game + " / " + pieces.Count);
+            return pieces;
         }
 
         static void ValidateExpanded(string game, List<GameObject> pieces)
@@ -59,7 +62,7 @@ namespace SkySuite.Editor
                 if (!terrain && prefab.GetComponentsInChildren<Collider>(true).Length != 0)
                     throw new InvalidOperationException("Decorative palette pieces must not block gameplay: " + prefab.name);
             }
-            string root = SkyWorldPrefabUtility.Root(game) + "/Expanded/";
+            string root = SkyWorldPrefabUtility.Root(game) + "/";
             foreach (string category in new[] { "Clouds", "Trees", "Birds", "Islands", "Terrains" })
             {
                 int expected = category == "Terrains" ? 3 : 12;

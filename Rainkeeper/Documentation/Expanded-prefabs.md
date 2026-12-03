@@ -4,20 +4,20 @@ Open **SkySuite > World building > Open expanded prefab gallery** to preview the
 new pieces. **Create expanded prefab library** creates missing assets without
 overwriting existing prefabs or the original world-building library.
 
-Optional [prefab motion scripts](../Assets/Rainkeeper/Prefabs/scripts/README.md)
-are in `Assets/Rainkeeper/Prefabs/scripts`. Add them manually to the placement root
+Optional [prefab motion scripts](../Assets/Rainkeeper/Runtime/PrefabMotion/README.md)
+are in `Assets/Rainkeeper/Runtime/PrefabMotion`. Add them manually to the placement root
 of a scene instance or prefab variant when motion is wanted; the supplied assets
 remain static.
 
-The 51 added prefabs are in `Assets/Rainkeeper/Prefabs/WorldBuilding/Expanded`:
+The 51 expanded prefabs share the category folders under `Assets/Rainkeeper/Prefabs/WorldBuilding`.
 
-| Category | Count |
+| Folder | Count |
 | --- | ---: |
-| Cloud shapes | 12 |
-| Tree designs | 12 |
-| Decorative birds | 12 |
-| Floating island shapes and sizes | 12 |
-| Editable grassy Terrains | 3 |
+| `Clouds` | 12 |
+| `Trees` | 12 |
+| `Birds` | 12 |
+| `Islands` | 12 |
+| `Terrains` | 3 |
 
 Islands include round sizes, an oval, a ridge, a crescent, an L shape, linked twins,
 stepping stones, a triangle, a bean and a cliff shelf. Clouds, trees, birds and
@@ -50,7 +50,7 @@ see its [Terrain Inspector validation](https://github.com/Unity-Technologies/Uni
 Keep these fields outside the calibrated Home/Scenery hierarchy. Their Terrain
 colliders are intentional; the floating island pieces remain collider-free.
 
-Each provided field has its own TerrainData asset under `Expanded/TerrainData`.
+Each provided field has its own TerrainData asset under `Support/Expanded/TerrainData`.
 Instances of the same prefab share that asset. Before sculpting an independent
 copy, duplicate its TerrainData in the Project window and assign the copy to both
 the instance's **Terrain** and **TerrainCollider** components. Duplicating only the

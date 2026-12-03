@@ -1,10 +1,13 @@
 using System;
+using System.Collections;
 using System.Collections.Concurrent;
 using System.IO;
 using System.IO.Pipes;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 namespace SkySuite
@@ -26,7 +29,22 @@ namespace SkySuite
         volatile bool stopping;
         NamedPipeServerStream activeStream;
         SkyOperatorBridge bridge;
+        string gameName;
         Thread worker;
+        static SkyLauncherConnection instance;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ClearInstance() => instance = null;
+
+        public static bool TryRunOnConnection(IEnumerator routine)
+        {
+            if (!instance)
+            {
+                return false;
+            }
+            instance.StartCoroutine(routine);
+            return true;
+        }
 
         public static string Argument(string name)
         {
@@ -36,9 +54,8 @@ namespace SkySuite
             return null;
         }
 
-        public void Initialize(SkyOperatorBridge controller)
+        public static void Bind(SkyOperatorBridge controller)
         {
-            bridge = controller;
             string pipe = Argument("--skysuite-pipe");
             if (string.IsNullOrWhiteSpace(pipe)) return;
             if (!pipe.StartsWith("SkySuite-", StringComparison.Ordinal) || pipe.Length > 100 ||
@@ -47,6 +64,19 @@ namespace SkySuite
                 Debug.LogError("Invalid launcher pipe name.");
                 return;
             }
+            if (!instance)
+            {
+                var host = new GameObject("SkySuite launcher connection");
+                instance = host.AddComponent<SkyLauncherConnection>();
+                DontDestroyOnLoad(host);
+                instance.ListenInBackground(pipe);
+            }
+            instance.bridge = controller;
+            instance.gameName = controller.Game.GameTitle;
+        }
+
+        void ListenInBackground(string pipe)
+        {
             Application.runInBackground = true;
             worker = new Thread(() => Listen(pipe)) { IsBackground = true, Name = "SkySuite launcher" };
             worker.Start();
@@ -103,12 +133,39 @@ namespace SkySuite
                     request.Response.TrySetResult("{\"ok\":false,\"error\":\"Command expired before it could run.\"}");
                     continue;
                 }
-                request.Response.TrySetResult(bridge.ApplyCommand(request.Json));
+                request.Response.TrySetResult(bridge ? bridge.ApplyCommand(request.Json) : UnboundResponse(request.Json));
             }
+        }
+
+        string UnboundResponse(string json)
+        {
+            try
+            {
+                if ((string)JObject.Parse(json)["command"] == "state")
+                {
+                    return new JObject
+                    {
+                        ["ok"] = true,
+                        ["game"] = gameName,
+                        ["state"] = "Loading",
+                        ["sceneResetting"] = true,
+                        ["notice"] = "Resetting scene…"
+                    }.ToString(Formatting.None);
+                }
+            }
+            catch (JsonException)
+            {
+                // Reject malformed commands along with regular edits while the scene is unbound.
+            }
+            return "{\"ok\":false,\"error\":\"Wait for the scene to finish resetting.\"}";
         }
 
         void OnDestroy()
         {
+            if (instance == this)
+            {
+                instance = null;
+            }
             stopping = true;
             lock (streamLock) activeStream?.Dispose();
             while (requests.TryDequeue(out var request))

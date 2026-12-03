@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -16,12 +17,11 @@ namespace SkySuite.Editor
         public static void Render()
         {
             if (!Application.isBatchMode) throw new InvalidOperationException("Run this preview check in a batch editor.");
-            SkyWorldPrefabExpansion.BuildLibrary();
-            RenderLibrary(SkyWorldPrefabExpansion.CurrentGame, "Expanded",
+            RenderLibrary(SkyWorldPrefabExpansion.CurrentGame, SkyWorldPrefabExpansion.BuildPalette(),
                 new[] { "Clouds", "Trees", "Birds", "Islands", "Terrains" }, "palette-previews");
         }
 
-        public static void RenderLibrary(string game, string libraryFolder, string[] categories, string outputFolder)
+        internal static void RenderLibrary(string game, IReadOnlyList<GameObject> pieces, string[] categories, string outputFolder)
         {
             if (!Application.isBatchMode) throw new InvalidOperationException("Run this preview check in a batch editor.");
             string output = Environment.GetEnvironmentVariable("SKYSUITE_SCRATCH") ?? "Logs";
@@ -51,7 +51,7 @@ namespace SkySuite.Editor
             try
             {
                 foreach (string category in categories)
-                    Sheet(game, libraryFolder, category, output, camera, label);
+                    Sheet(game, pieces, category, output, camera, label);
             }
             finally
             {
@@ -62,13 +62,14 @@ namespace SkySuite.Editor
             Debug.Log("SKYSUITE_PALETTE_PREVIEWS_READY " + output);
         }
 
-        static void Sheet(string game, string libraryFolder, string category, string output, Camera camera, TextMesh label)
+        static void Sheet(string game, IReadOnlyList<GameObject> pieces, string category, string output, Camera camera, TextMesh label)
         {
-            string folder = SkyWorldPrefabUtility.Root(game) + "/" + libraryFolder + "/" + category;
-            string[] paths = Directory.GetFiles(folder, "*.prefab").OrderBy(path => path).ToArray();
-            if (paths.Length == 0) throw new InvalidOperationException("No preview assets in " + folder);
+            string folder = SkyWorldPrefabUtility.Root(game) + "/" + category + "/";
+            var assets = pieces.Where(piece => AssetDatabase.GetAssetPath(piece).StartsWith(folder, StringComparison.Ordinal))
+                .OrderBy(AssetDatabase.GetAssetPath).ToArray();
+            if (assets.Length == 0) throw new InvalidOperationException("No preview assets in " + folder);
             const int width = 420, height = 360;
-            int columns = Math.Min(4, paths.Length), rows = Mathf.CeilToInt(paths.Length / (float)columns);
+            int columns = Math.Min(4, assets.Length), rows = Mathf.CeilToInt(assets.Length / (float)columns);
             var sheet = new Texture2D(width * columns, height * rows, TextureFormat.RGB24, false);
             sheet.SetPixels32(Enumerable.Repeat((Color32)camera.backgroundColor, sheet.width * sheet.height).ToArray());
             var tile = new Texture2D(width, height, TextureFormat.RGB24, false);
@@ -77,9 +78,9 @@ namespace SkySuite.Editor
             camera.targetTexture = target;
             try
             {
-                for (int index = 0; index < paths.Length; index++)
+                for (int index = 0; index < assets.Length; index++)
                 {
-                    var asset = AssetDatabase.LoadAssetAtPath<GameObject>(paths[index].Replace('\\', '/'));
+                    var asset = assets[index];
                     var instance = (GameObject)PrefabUtility.InstantiatePrefab(asset);
                     try
                     {

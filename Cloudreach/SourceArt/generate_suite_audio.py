@@ -1,16 +1,12 @@
-"""Original 36-second seamless stereo ambience choices; standard Python only.
-
-These are synthesized sounds, not recordings. No downloaded music, samples,
-copyrighted compositions, external generators, or asset licences are involved.
-Run with Python 3 or Blender's bundled Python. Final WAVs go to Resources;
-scratch/console logs should be directed to the user-reserved ../tmp directory.
-"""
+"""Regenerate Harp Garden or prepare offline loops from licensed source MP3s."""
+import argparse
 from array import array
+from dataclasses import dataclass
 from pathlib import Path
 import hashlib
 import json
 import math
-import random
+import subprocess
 import sys
 import wave
 
@@ -22,23 +18,35 @@ COUNT=RATE*SECONDS
 TAU=math.tau
 
 
+@dataclass(frozen=True)
+class SourceTrack:
+    resource: str
+    title: str
+    source: str
+    source_sha256: str
+    start: float
+    end: float
+    overlap: float
+
+
+SOURCE_TRACKS = (
+    SourceTrack(
+        'KalimbaRelaxation', 'Kalimba Relaxation Music',
+        'https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1900039',
+        '96e24b49f4da2956bb626f1d7465b7cd7a0dc1e35565870c001e850b2140c6a0',
+        8.0, 80.0, 3.2,
+    ),
+    SourceTrack(
+        'MeditationImpromptu01', 'Meditation Impromptu 01',
+        'https://www.incompetech.com/music/royalty-free/index.html?isrc=USUAN1100163',
+        'ac1332a12fe020cbeee206c7f33a82e29109d5ce63636e3302454e3bdfc36187',
+        1.8, 76.0, 3.0,
+    ),
+)
+
+
 def silence():
     return array('d',[0])*COUNT
-
-
-def filtered_noise(seed, cutoff, low_cut=0):
-    rng=random.Random(seed)
-    noise=array('d',(rng.uniform(-1,1) for _ in range(COUNT)))
-    hi=lo=0.0
-    ah=1-math.exp(-TAU*cutoff/RATE)
-    al=1-math.exp(-TAU*low_cut/RATE) if low_cut else 0
-    result=array('d')
-    for period in range(2):
-        for sample in noise:
-            hi+=ah*(sample-hi)
-            lo+=al*(sample-lo)
-            if period: result.append(hi-lo)
-    return result
 
 
 def add_note(values, when, pitch, strength, length=5.7, soft=False):
@@ -69,98 +77,135 @@ def harp():
         if i%3==0:
             add_note(left,i*2, pitch*.5,.045,length=6.5,soft=True)
             add_note(right,i*2, pitch*.5,.045,length=6.5,soft=True)
-    # Circular echoes create a continuous gentle space across the loop boundary.
-    dry_l,dry_r=array('d',left),array('d',right)
-    for delay,gain in [(.31,.18),(.67,.11),(1.11,.065)]:
-        d=round(delay*RATE)
+    return circular_echoes(left, right, ((.31, .18), (.67, .11), (1.11, .065)))
+
+
+def circular_echoes(left, right, taps):
+    # Circular echoes carry the decay across the loop boundary.
+    dry_left, dry_right = array('d', left), array('d', right)
+    for delay, gain in taps:
+        offset = round(delay * RATE)
         for i in range(COUNT):
-            left[i]+=dry_r[(i-d)%COUNT]*gain
-            right[i]+=dry_l[(i-d)%COUNT]*gain
-    return left,right
+            left[i] += dry_right[(i - offset) % COUNT] * gain
+            right[i] += dry_left[(i - offset) % COUNT] * gain
+    return left, right
 
 
-def forest():
-    left=filtered_noise(1922,490,50)
-    right=filtered_noise(1923,520,55)
-    for i in range(COUNT):
-        t=i/COUNT
-        sway=.62+.16*math.sin(TAU*t)+.08*math.sin(TAU*3*t+.8)
-        left[i]*=sway*.48
-        right[i]*=sway*.48
-    rng=random.Random(1021)
-    # Sparse soft two/three-note birdsong, with distinct directions and pauses.
-    for call in range(13):
-        when=1.3+call*2.55+rng.uniform(-.35,.35)
-        pan=rng.uniform(.15,.85)
-        base=rng.uniform(1450,2350)
-        for part in range(2+call%2):
-            size=round((.14+part*.025)*RATE)
-            start=round((when+part*.24)*RATE)
-            phase=0.0
-            for n in range(size):
-                p=n/(size-1)
-                freq=base+(390*math.sin(math.pi*p)-180*p)*(1 if part%2==0 else -.6)
-                phase+=TAU*freq/RATE
-                value=.020*math.sin(math.pi*p)**2*math.sin(phase)
-                left[(start+n)%COUNT]+=value*(1-pan)
-                right[(start+n)%COUNT]+=value*pan
-    return left,right
+def write_pcm(path, pcm):
+    if sys.byteorder != 'little':
+        pcm.byteswap()
+    with wave.open(str(path), 'wb') as wav:
+        wav.setnchannels(2)
+        wav.setsampwidth(2)
+        wav.setframerate(RATE)
+        wav.writeframes(pcm.tobytes())
 
 
-def stream():
-    left=filtered_noise(5001,1350,210)
-    right=filtered_noise(5002,1550,190)
-    deep=filtered_noise(5003,260,48)
-    for i in range(COUNT):
-        p=TAU*i/COUNT
-        ripple=.72+.13*math.sin(p*7+.3)+.08*math.sin(p*13)
-        left[i]=left[i]*.29*ripple+deep[i]*.18
-        right[i]=right[i]*.29*ripple+deep[i]*.18
-    rng=random.Random(5011)
-    # Quiet resonant water burbles mixed into the continuous stream bed.
-    for k in range(105):
-        start=rng.randrange(COUNT)
-        size=round(rng.uniform(.06,.15)*RATE)
-        f=rng.uniform(360,950)
-        pan=rng.random()
-        for n in range(size):
-            t=n/RATE
-            p=n/size
-            envelope=math.sin(math.pi*p)**2*math.exp(-p*3)
-            value=.016*envelope*math.sin(TAU*(f*t-f*1.6*t*t))
-            left[(start+n)%COUNT]+=value*(1-pan)
-            right[(start+n)%COUNT]+=value*pan
-    return left,right
-
-
-def save(name, channels, description, target_rms=.055):
+def save_harp(output):
+    channels = harp()
     left,right=channels
     assert len(left)==len(right)==COUNT
     peak=max(max(abs(v) for v in left),max(abs(v) for v in right))
     rms=math.sqrt((math.fsum(v*v for v in left)+math.fsum(v*v for v in right))/(COUNT*2))
-    gain=min(target_rms/rms,.35/peak)
+    gain=min(.055/rms,.35/peak)
     pcm=array('h')
     for l,r in zip(left,right):
         assert math.isfinite(l) and math.isfinite(r)
         pcm.append(round(l*gain*32767));pcm.append(round(r*gain*32767))
-    if sys.byteorder!='little':pcm.byteswap()
-    path=OUTPUT/(name+'.wav')
-    with wave.open(str(path),'wb') as wav:
-        wav.setnchannels(2);wav.setsampwidth(2);wav.setframerate(RATE);wav.writeframes(pcm.tobytes())
-    return {'name':name,'description':description,'duration_seconds':SECONDS,'channels':2,
-            'sample_rate_hz':RATE,'pcm_bits':16,'peak':peak*gain,'rms':rms*gain,
-            'finite':True,'clipped_samples':0,'boundary_steps':[abs(left[0]-left[-1])*gain,abs(right[0]-right[-1])*gain],
-            'recommended_unity_volume':.25,'sha256':hashlib.sha256(path.read_bytes()).hexdigest()}
+    write_pcm(output / 'HarpGarden.wav', pcm)
 
 
-if __name__=='__main__':
-    OUTPUT.mkdir(parents=True,exist_ok=True)
-    report=[]
-    for name,generator,description in [
-        ('HarpGarden',harp,'Original slow pentatonic harp-like plucks and soft echo; synthesized music.'),
-        ('ForestDawn',forest,'Synthesized rustling air and sparse soft bird calls; not a field recording.'),
-        ('GentleStream',stream,'Synthesized flowing-water noise and soft resonant burbles; not a field recording.')]:
-        report.append(save(name,generator(),description))
-        print('WROTE '+name,flush=True)
-    (ROOT/'SourceArt'/'suite_audio_manifest.json').write_text(json.dumps({'generator':'generate_suite_audio.py','origin':'Original procedural synthesis; no external recordings or compositions.','verification':'Basic finite/peak checks only. Listening and preference review remains with the user.','tracks':report},indent=2),encoding='utf-8')
-    print('CLOUDREACH_SUITE_AUDIO_COMPLETE',flush=True)
+def prepare_licensed_loop(track, source_dir, output):
+    source = source_dir / (track.resource + '.mp3')
+    if hashlib.sha256(source.read_bytes()).hexdigest() != track.source_sha256:
+        raise ValueError(f'{source} does not match the verified artist download')
+
+    duration = track.end - track.start
+    decoded = subprocess.check_output([
+        'ffmpeg', '-v', 'error', '-ss', str(track.start), '-i', str(source), '-t', str(duration),
+        '-af', 'acompressor=threshold=0.09:ratio=3:attack=2:release=140:detection=peak',
+        '-ar', str(RATE), '-ac', '2', '-f', 'f32le', '-',
+    ])
+    samples = array('f')
+    samples.frombytes(decoded)
+    if sys.byteorder != 'little':
+        samples.byteswap()
+    if len(samples) != round(duration * RATE) * 2:
+        raise ValueError(f'{source} did not decode to the expected frame count')
+
+    overlap_frames = round(track.overlap * RATE)
+    tail_start = len(samples) - 2 * overlap_frames
+    loop = samples[2 * overlap_frames:tail_start]
+    # At the wrap, the crossfaded tail has already reached the opening phrase.
+    for frame in range(overlap_frames):
+        phase = math.pi * 0.5 * frame / (overlap_frames - 1)
+        tail_gain, head_gain = math.cos(phase), math.sin(phase)
+        for channel in range(2):
+            index = 2 * frame + channel
+            loop.append(samples[tail_start + index] * tail_gain + samples[index] * head_gain)
+
+    peak = max(map(abs, loop))
+    rms = math.sqrt(math.fsum(sample * sample for sample in loop) / len(loop))
+    gain = min(.043 / rms, .32 / peak)
+    pcm = array('h', (round(sample * gain * 32767) for sample in loop))
+    write_pcm(output / (track.resource + '.wav'), pcm)
+
+
+def describe_pcm(path):
+    with wave.open(str(path), 'rb') as wav:
+        if (wav.getnchannels(), wav.getsampwidth(), wav.getframerate()) != (2, 2, RATE):
+            raise ValueError(f'Unexpected PCM format for {path}')
+        frames = wav.getnframes()
+        pcm = array('h')
+        pcm.frombytes(wav.readframes(frames))
+    if sys.byteorder != 'little':
+        pcm.byteswap()
+    return {
+        'name': path.stem,
+        'duration_seconds': frames / RATE,
+        'channels': 2,
+        'sample_rate_hz': RATE,
+        'pcm_bits': 16,
+        'peak': max(map(abs, pcm)) / 32768,
+        'rms': math.sqrt(math.fsum(value * value for value in pcm) / len(pcm)) / 32768,
+        'clipped_samples': sum(value in (-32768, 32767) for value in pcm),
+        'boundary_steps': [abs(pcm[channel] - pcm[-2 + channel]) / 32768 for channel in range(2)],
+        'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
+    }
+
+
+def write_manifest(output, manifest):
+    tracks = [describe_pcm(output / 'HarpGarden.wav') | {
+        'title': 'Harp Garden', 'origin': 'Original procedural synthesis',
+    }]
+    for track in SOURCE_TRACKS:
+        tracks.append(describe_pcm(output / (track.resource + '.wav')) | {
+            'title': track.title,
+            'artist': 'Kevin MacLeod (incompetech.com)',
+            'source': track.source,
+            'source_sha256': track.source_sha256,
+            'license': 'https://creativecommons.org/licenses/by/4.0/',
+            'excerpt_seconds': [track.start, track.end],
+            'overlap_seconds': track.overlap,
+        })
+    manifest.write_text(json.dumps({'tracks': tracks}, indent=2) + '\n', encoding='utf-8')
+
+
+def generate_suite(output, manifest, source_dir=None):
+    output.mkdir(parents=True, exist_ok=True)
+    if source_dir is None:
+        save_harp(output)
+    else:
+        for track in SOURCE_TRACKS:
+            prepare_licensed_loop(track, source_dir, output)
+    write_manifest(output, manifest)
+
+
+def source_directory():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--licensed-sources', type=Path, help='Directory containing the verified artist MP3s')
+    return parser.parse_args().licensed_sources
+
+
+if __name__ == '__main__':
+    generate_suite(OUTPUT, ROOT / 'SourceArt' / 'suite_audio_manifest.json', source_directory())

@@ -10,26 +10,30 @@ namespace Cloudreach.Experience.Editor
     public static class CloudreachWorldPrefabs
     {
         const string Game="Cloudreach";
+        const string OriginalIslands="Islands/Original Style";
+        const string IslandGallery="Original Island Gallery";
         static string Root=>SkyWorldPrefabUtility.Root(Game);
 
         [MenuItem("Cloudreach/World building/Build prefab library")]
         public static void BuildLibrary()
         {
             var pieces=new List<GameObject>();
-            var bed=Piece("CloudBed","CloudBed",2.4f);pieces.Add(bed);
-            pieces.Add(Piece("CloudChair","CloudChair",0.64f));
-            var island=Piece("FloatingIsland","FloatingIsland",11);pieces.Add(island);
+            var bed=Piece("Seating","CloudBed","CloudBed",2.4f);pieces.Add(bed);
+            pieces.Add(Piece("Seating","CloudChair","CloudChair",0.64f));
+            var islands=BuildOriginalIslands();
+            var island=islands[0];
+            pieces.AddRange(islands);
             var trees=new GameObject[5];
             for(int i=0;i<trees.Length;i++)
             {
                 string name="Tree"+(i+1).ToString("00");
-                trees[i]=Piece(name,name,1.6f);pieces.Add(trees[i]);
+                trees[i]=Piece("Trees",name,name,1.6f);pieces.Add(trees[i]);
             }
-            for(int i=1;i<=5;i++)pieces.Add(Piece("DecorativeCloud"+i.ToString("00"),"Cloud"+i.ToString("00"),0.8f));
-            pieces.Add(Piece("Plant","Plant01",0.46f));
+            for(int i=1;i<=5;i++)pieces.Add(Piece("Clouds","DecorativeCloud"+i.ToString("00"),"Cloud"+i.ToString("00"),0.8f));
+            pieces.Add(Piece("Plants","Plant","Plant01",0.46f));
 
-            var home=SkyWorldPrefabUtility.Save(Root+"/Layouts/CloudBedGarden.prefab",()=>CreateHome(bed,island,trees));
-            var scenery=SkyWorldPrefabUtility.Save(Root+"/Layouts/DistantIslands.prefab",()=>CreateScenery(island));
+            var home=SkyWorldPrefabUtility.Save(Root+"/Assemblies/CloudBedGarden.prefab",()=>CreateHome(bed,island,trees));
+            var scenery=SkyWorldPrefabUtility.Save(Root+"/Assemblies/DistantIslands.prefab",()=>CreateScenery(island));
             var environment=SkyWorldPrefabUtility.Save(EnvironmentPath,()=>
             {
                 var root=SkyWorldPrefabUtility.CreateLayout(Game);
@@ -46,8 +50,30 @@ namespace Cloudreach.Experience.Editor
         }
 
         static string EnvironmentPath=>Root+"/Layouts/CloudreachEnvironment.prefab";
-        static GameObject Piece(string name,string source,float width)=>SkyWorldPrefabUtility.Save(
-            Root+"/Pieces/"+name+".prefab",()=>SkyWorldPrefabUtility.ModelPiece(name,source,width));
+        static GameObject Piece(string category,string name,string source,float width)=>SkyWorldPrefabUtility.Save(
+            Root+"/"+category+"/"+name+".prefab",()=>SkyWorldPrefabUtility.ModelPiece(name,source,width));
+
+        static GameObject[] BuildOriginalIslands()
+        {
+            var islands=new[]
+            {
+                Piece(OriginalIslands,"FloatingIsland","FloatingIsland",11),
+                OriginalIsland("Low Shelf",12),
+                OriginalIsland("Open Clearing",14),
+                OriginalIsland("Long Spur",16),
+                OriginalIsland("Offset Grove",10),
+                OriginalIsland("Twin Shoulders",13),
+                OriginalIsland("Small Outcrop",6.5f)
+            };
+            SkyWorldPrefabUtility.CreateGallery(Game,islands,IslandGallery);
+            return islands;
+        }
+
+        static GameObject OriginalIsland(string name,float width)
+        {
+            string model="Floating Island - "+name;
+            return Piece(OriginalIslands,model,"FloatingIslands/"+model,width);
+        }
 
         static GameObject CreateHome(GameObject bed,GameObject island,GameObject[] trees)
         {
@@ -98,6 +124,13 @@ namespace Cloudreach.Experience.Editor
         {
             BuildLibrary();
             SkyWorldPrefabUtility.OpenGallery(Game);
+        }
+
+        [MenuItem("Cloudreach/World building/Open original island gallery")]
+        public static void OpenOriginalIslandGallery()
+        {
+            BuildOriginalIslands();
+            SkyWorldPrefabUtility.OpenGallery(Game,IslandGallery);
         }
     }
 }

@@ -96,7 +96,8 @@ namespace SkySuite
             text +=
                 "\nInteraction: " + owner.InputModeName +
                 "\nController: " + (owner.Input.UseLeftController ? "Left" : "Right") +
-                "\nRound duration: " + owner.SessionDuration.ToString("0.##", culture) + " s" +
+                "\nPose recording: " + (owner.CapturePoses ? "On" : "Off") +
+                "\nRound duration: " + (owner.RoundTimerEnabled ? owner.SessionDuration.ToString("0.##", culture) + " s" : "No time limit") +
                 (owner.CloudOptions != null ? "\nMark time (head dwell): " : "\nHead dwell: ") + owner.DwellSeconds.ToString("0.##", culture) + " s" +
                 "\nSoundscape: " + SoothingAudio.Labels[owner.Audio.Choice] +
                 "\nAudio volume: " + (owner.Audio.Volume * 100).ToString("0.#", culture) + "%";
@@ -110,7 +111,11 @@ namespace SkySuite
                     "\nCloud source: " + clouds.Direction +
                     "\nPlayer score: " + (clouds.ShowPlayerScore ? "On" : "Off");
             }
-            if (owner.SupportsAscent) text += "\nAscent: " + (owner.AscentSetting ? "Gentle rise" : "Rig stays still");
+            if (owner.SupportsAscent)
+            {
+                text += "\nAscent: " + (owner.AscentSetting ? "Gentle rise" : "Rig stays still") +
+                    "\nPlatform speed: " + owner.PlatformSpeedMultiplierSetting.ToString("0.##", culture) + "×";
+            }
             return text;
         }
 

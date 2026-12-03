@@ -15,6 +15,11 @@ namespace SkySuite
             {
                 var command = JObject.Parse(json);
                 string name = (string)command["command"];
+                if (Game.SceneResetting && name != "state" && name != "quit")
+                {
+                    throw new InvalidOperationException("Wait for the scene to finish resetting.");
+                }
+
                 switch (name)
                 {
                     case "state": break;
@@ -33,15 +38,23 @@ namespace SkySuite
                             throw new InvalidOperationException("There is no session to stop.");
                         Game.EndSession("OperatorEnded"); break;
                     case "calibrate":
-                        if (!Game.CanConfigure || (Game.Input.IsXR && !Game.Input.HeadTracked))
+                        if (!Game.CanConfigureBetweenRounds || (Game.Input.IsXR && !Game.Input.HeadTracked))
                             throw new InvalidOperationException("Capture the resting view between sessions, with valid head tracking.");
                         Game.Calibrate(); break;
+                    case "masterControl":
+                        if (command["enabled"]?.Type != JTokenType.Boolean)
+                        {
+                            throw new ArgumentException("enabled must be true or false.");
+                        }
+                        Game.SetMasterControl((bool)command["enabled"]);
+                        break;
                     case "configure": Game.Configure(command); break;
                     case "audio":
                         var audio = new JObject();
                         if (command["choice"] != null) audio["audioChoice"] = command["choice"];
                         if (command["volume"] != null) audio["audioVolume"] = command["volume"];
                         Game.Configure(audio); break;
+                    case "resetScene": Game.RequestSceneReset(); break;
                     case "quit": Game.RequestQuit(); break;
                     default: throw new ArgumentException("Unknown command: " + name);
                 }
@@ -67,8 +80,11 @@ namespace SkySuite
                 ["worldReady"] = Game.WorldReady,
                 ["finalizing"] = Game.Finalizing,
                 ["canConfigure"] = Game.CanConfigure,
+                ["masterControlEnabled"] = Game.MasterControlEnabled,
                 ["canStart"] = Game.CanStartSession,
-                ["canStop"] = Game.IsPlaying || Game.State == SkySessionState.Paused,
+                ["canStop"] = !Game.SceneResetting && (Game.IsPlaying || Game.State == SkySessionState.Paused),
+                ["canResetScene"] = Game.CanResetScene,
+                ["sceneResetting"] = Game.SceneResetting,
                 ["headTracked"] = Game.Input && Game.Input.HeadTracked,
                 ["isXR"] = Game.Input && Game.Input.IsXR,
                 ["notice"] = Game.Notice,

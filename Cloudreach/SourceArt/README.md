@@ -14,6 +14,10 @@ The suite generator uses the primitive/export helpers in generate_assets.py, pre
 
 Generated FBXs live in Assets/Cloudreach/Art/Models. Source art is staged in rows for editing; FBX exports occur first, with roots at zero. Preserve manual edits before regenerating.
 
+### Original-style island variants
+
+[generate_floating_island_variants.py](generate_floating_island_variants.py) exports the six asymmetric islands to `Assets/Cloudreach/Art/Models/FloatingIslands`. Run the script with Blender in background mode. Each island's outline, depth, trees, and stones are defined in the script. The original `FloatingIsland.fbx` is kept as the palette reference.
+
 ## Dimensions and origins
 
 One unit is one metre. Exports use -Z forward / Y up. **Preserve the imported FBX root rotation in Unity**, typically 270 degrees X; resetting it swaps height/depth. Blender source XYZ dimensions map to Unity XZY. The table uses Unity width x height x depth, before scene scaling.

@@ -32,7 +32,6 @@ namespace SkySuite.Editor
             var game=(SkyGameBase)new GameObject(title+" / persistent experience").AddComponent(gameType);
             game.Input=rig;
             rig.SetDesktopPosture(game.DefaultPosture);
-            CreatePlayerPreview(rig);
             game.CloudModels=Enumerable.Range(1,5).Select(i=>Model("Cloud"+i.ToString("00"))).ToArray();
             game.BirdModel=Model("Bird");game.PlantModel=Model("Plant01");
             if(game.CloudModels.Any(model=>!model))throw new InvalidOperationException("Required cloud target model variant is missing");
@@ -42,22 +41,6 @@ namespace SkySuite.Editor
             AssetDatabase.SaveAssets();
             Debug.Log("SKYSUITE_SCENE_CREATED "+path);
             return true;
-        }
-        static void CreatePlayerPreview(CloudreachInput rig)
-        {
-            Transform head=rig.Head.transform;
-            float height=head.localPosition.y;
-            var preview=GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            preview.name="Player Preview (top = head)";
-            preview.tag="EditorOnly";
-            preview.transform.SetParent(head.parent,false);
-            preview.transform.localPosition=head.localPosition-Vector3.up*(height/2);
-            preview.transform.localScale=new Vector3(.45f,height/2,.45f);
-            UnityEngine.Object.DestroyImmediate(preview.GetComponent<Collider>());
-            var renderer=preview.GetComponent<MeshRenderer>();
-            renderer.shadowCastingMode=ShadowCastingMode.Off;
-            renderer.receiveShadows=false;
-            preview.AddComponent<SkyPlayerPreview>();
         }
         public static void BuildWindows(string title,Type gameType)
         {

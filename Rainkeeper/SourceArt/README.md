@@ -18,7 +18,7 @@ The working directory selects the Unity project that receives the FBXs. The edit
 
 The suite generator uses the primitive/export helpers in generate_assets.py, preserves the legacy target/chair/island, and creates the five new clouds, five trees, true cloud bed, bird, and flower. Run **generate_suite_assets.py** for the current art; the older generator recreates the superseded conventional bed.
 
-Generated FBXs live in Assets/Cloudreach/Art/Models. Source art is staged in rows for editing; FBX exports occur first, with roots at zero. Preserve manual edits before regenerating.
+Generated FBXs go to `Assets/SkySuite/Art/Models` in the selected project. The Blender file stages the source models in rows for editing. FBX exports occur first, with roots at zero. Preserve manual edits before regenerating.
 
 ## Dimensions and origins
 

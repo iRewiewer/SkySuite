@@ -1,4 +1,5 @@
 using System;
+using System.Text.RegularExpressions;
 using Cloudreach;
 using Newtonsoft.Json.Linq;
 
@@ -23,9 +24,18 @@ namespace SkySuite
     /// <summary>Validated settings shared by launch files and between-session commands.</summary>
     public sealed class SkyLaunchSettings
     {
-        public float DurationSeconds, DwellSeconds, AudioVolume;
+        // Unity cannot represent every whole unit above this value in a float.
+        public const float MaximumScalarTuning = 1 << 24;
+        public const int MaximumCloudreachCloudCount = 512;
+        public const float MinimumPlatformSpeedMultiplier = 0.5f;
+        public const float MaximumPlatformSpeedMultiplier = MaximumScalarTuning;
+
+        public float DurationSeconds, DwellSeconds, AudioVolume, PlatformSpeedMultiplier;
         public int Difficulty, InputMode, AudioChoice;
-        public bool LeftController, AscentEnabled, ShowConfigurationDebug;
+        public bool LeftController, AscentEnabled, ShowConfigurationDebug, RoundTimerEnabled, CapturePoses;
+        public string ParticipantCode;
+        public bool UseCloudSpawnBoxes;
+        public string CloudBoxDirection;
         public CloudPosture Posture;
         public CloudreachOptions CloudOptions;
 
@@ -34,6 +44,11 @@ namespace SkySuite
             var settings = new SkyLaunchSettings
             {
                 DurationSeconds = game.SessionDuration,
+                RoundTimerEnabled = game.RoundTimerEnabled,
+                UseCloudSpawnBoxes = game.UseCloudSpawnBoxes,
+                CloudBoxDirection = game.CloudBoxDirection,
+                CapturePoses = game.CapturePoses,
+                ParticipantCode = game.ParticipantCode ?? string.Empty,
                 DwellSeconds = game.DwellSeconds,
                 Difficulty = game.Difficulty,
                 InputMode = game.InputMode,
@@ -42,11 +57,25 @@ namespace SkySuite
                 AudioChoice = game.Audio.Choice,
                 AudioVolume = game.Audio.Volume,
                 AscentEnabled = game.AscentSetting,
+                PlatformSpeedMultiplier = game.PlatformSpeedMultiplierSetting,
                 ShowConfigurationDebug = game.ShowConfigurationDebug,
                 CloudOptions = game.CloudOptions?.Copy()
             };
-            settings.DurationSeconds = Number(values, "durationSeconds", settings.DurationSeconds, 10, 1800);
-            settings.DwellSeconds = Number(values, "dwellSeconds", settings.DwellSeconds, game.MinimumDwellSeconds, game.MaximumDwellSeconds);
+            settings.DurationSeconds = Number(values, "durationSeconds", settings.DurationSeconds, 10, MaximumScalarTuning);
+            settings.RoundTimerEnabled = Boolean(values, "roundTimerEnabled", settings.RoundTimerEnabled);
+            settings.UseCloudSpawnBoxes = Boolean(values, "useCloudSpawnBoxes", settings.UseCloudSpawnBoxes);
+            if (values["cloudBoxDirection"] is JToken boxDirection)
+            {
+                string direction = boxDirection.Type == JTokenType.String ? (string)boxDirection : null;
+                if (!SkyCloudSpawnBox.IsDirection(direction))
+                {
+                    throw new ArgumentException("Unknown cloud box entry direction.");
+                }
+                settings.CloudBoxDirection = direction;
+            }
+            settings.CapturePoses = Boolean(values, "capturePoses", settings.CapturePoses);
+            settings.ParticipantCode = ReadParticipantCode(values, settings.ParticipantCode);
+            settings.DwellSeconds = Number(values, "dwellSeconds", settings.DwellSeconds, game.MinimumDwellSeconds, MaximumScalarTuning);
             settings.Difficulty = Integer(values, "difficulty", settings.Difficulty, 0, 2);
             settings.InputMode = Integer(values, "inputMode", settings.InputMode, 0, 2);
             settings.LeftController = Boolean(values, "leftController", settings.LeftController);
@@ -69,6 +98,15 @@ namespace SkySuite
                 if (!game.SupportsAscent) throw new ArgumentException("This game does not have an ascent setting.");
                 settings.AscentEnabled = Boolean(values, "ascentEnabled", settings.AscentEnabled);
             }
+            if (values["platformSpeedMultiplier"] != null)
+            {
+                if (!game.SupportsAscent)
+                {
+                    throw new ArgumentException("platformSpeedMultiplier is only supported by Skyward.");
+                }
+                settings.PlatformSpeedMultiplier = Number(values, "platformSpeedMultiplier", settings.PlatformSpeedMultiplier,
+                    MinimumPlatformSpeedMultiplier, MaximumPlatformSpeedMultiplier);
+            }
             string[] cloudKeys = { "cloudSpeed", "cloudSize", "cloudCount", "cloudTint", "cloudDirection", "showPlayerScore" };
             if (settings.CloudOptions == null)
             {
@@ -78,9 +116,9 @@ namespace SkySuite
             else
             {
                 var clouds = settings.CloudOptions;
-                clouds.Speed = Number(values, "cloudSpeed", clouds.Speed, 0.02f, 1);
-                clouds.Size = Number(values, "cloudSize", clouds.Size, 0.4f, 2.5f);
-                clouds.Count = Integer(values, "cloudCount", clouds.Count, 4, 48);
+                clouds.Speed = Number(values, "cloudSpeed", clouds.Speed, 0.02f, MaximumScalarTuning);
+                clouds.Size = Number(values, "cloudSize", clouds.Size, 0.4f, MaximumScalarTuning);
+                clouds.Count = Integer(values, "cloudCount", clouds.Count, 4, MaximumCloudreachCloudCount);
                 clouds.ShowPlayerScore = Boolean(values, "showPlayerScore", clouds.ShowPlayerScore);
                 if (values["cloudTint"] != null)
                 {
@@ -129,7 +167,7 @@ namespace SkySuite
             return (int)value;
         }
 
-        static bool Boolean(JObject values, string name, bool fallback)
+        internal static bool Boolean(JObject values, string name, bool fallback)
         {
             var token = values[name];
             if (token == null) return fallback;
@@ -137,11 +175,32 @@ namespace SkySuite
             return (bool)token;
         }
 
+        static string ReadParticipantCode(JObject values, string fallback)
+        {
+            var token = values["participantCode"];
+            if (token == null)
+            {
+                return fallback;
+            }
+
+            var code = token.Type == JTokenType.String ? (string)token : null;
+            if (code == null || !Regex.IsMatch(code, @"\A[A-Za-z0-9_-]{0,32}\z"))
+            {
+                throw new ArgumentException("participantCode must be blank or contain up to 32 letters, numbers, hyphens or underscores.");
+            }
+            return code;
+        }
+
         public static JObject Snapshot(SkyGameBase game)
         {
             var settings = new JObject
             {
                 ["durationSeconds"] = game.SessionDuration,
+                ["roundTimerEnabled"] = game.RoundTimerEnabled,
+                ["useCloudSpawnBoxes"] = game.UseCloudSpawnBoxes,
+                ["cloudBoxDirection"] = game.CloudBoxDirection,
+                ["capturePoses"] = game.CapturePoses,
+                ["participantCode"] = game.ParticipantCode ?? string.Empty,
                 ["dwellSeconds"] = game.DwellSeconds,
                 ["difficulty"] = game.Difficulty,
                 ["inputMode"] = game.InputMode,
@@ -151,7 +210,11 @@ namespace SkySuite
                 ["audioVolume"] = game.Audio.Volume,
                 ["showConfigurationDebug"] = game.ShowConfigurationDebug
             };
-            if (game.SupportsAscent) settings["ascentEnabled"] = game.AscentSetting;
+            if (game.SupportsAscent)
+            {
+                settings["ascentEnabled"] = game.AscentSetting;
+                settings["platformSpeedMultiplier"] = game.PlatformSpeedMultiplierSetting;
+            }
             if (game.CloudOptions != null)
             {
                 var clouds = game.CloudOptions;

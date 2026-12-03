@@ -17,24 +17,25 @@ namespace Rainkeeper.Editor
         public static void BuildLibrary()
         {
             var palette = new List<GameObject>();
-            GameObject Model(string name, string source, float width, SkyPrefabPivot pivot)
+            GameObject Model(string category, string name, string source, float width, SkyPrefabPivot pivot)
             {
-                var prefab = SkyWorldPrefabUtility.Save(Root + "/Pieces/" + name + ".prefab",
+                var prefab = SkyWorldPrefabUtility.Save(Root + "/" + category + "/" + name + ".prefab",
                     () => SkyWorldPrefabUtility.ModelPiece(name, source, width, pivot));
                 palette.Add(prefab); return prefab;
             }
-            var gardenIsland = Model("Bare garden island", "GardenIsland", 2.65f, SkyPrefabPivot.Top);
-            Model("Floating forest island", "FloatingIsland", 3.4f, SkyPrefabPivot.Centre);
+            var gardenIsland = Model("Islands", "Bare garden island", "GardenIsland", 2.65f, SkyPrefabPivot.Top);
+            Model("Islands", "Floating forest island", "FloatingIsland", 3.4f, SkyPrefabPivot.Centre);
             var trees = new GameObject[5]; var clouds = new GameObject[5];
             for (int i = 0; i < 5; i++)
             {
                 string number = (i + 1).ToString("00");
-                trees[i] = Model("Tree " + number, "Tree" + number, 1, SkyPrefabPivot.Bottom);
-                clouds[i] = Model("Cloud " + number, "Cloud" + number, 1.2f, SkyPrefabPivot.Centre);
+                trees[i] = Model("Trees", "Tree " + number, "Tree" + number, 1, SkyPrefabPivot.Bottom);
+                clouds[i] = Model("Clouds", "Cloud " + number, "Cloud" + number, 1.2f, SkyPrefabPivot.Centre);
             }
-            var plant = Model("Garden plant", "Plant01", 0.5f, SkyPrefabPivot.Bottom);
-            var soil = SkyWorldPrefabUtility.ColorMaterial(Root + "/Materials", "Garden soil", new Color(0.37f, 0.29f, 0.20f));
-            var seed = SkyWorldPrefabUtility.ColorMaterial(Root + "/Materials", "Seed earth", new Color(0.40f, 0.31f, 0.22f));
+            var plant = Model("Plants", "Garden plant", "Plant01", 0.5f, SkyPrefabPivot.Bottom);
+            string materialsPath = Root + "/Support/Materials";
+            var soil = SkyWorldPrefabUtility.ColorMaterial(materialsPath, "Garden soil", new Color(0.37f, 0.29f, 0.20f));
+            var seed = SkyWorldPrefabUtility.ColorMaterial(materialsPath, "Seed earth", new Color(0.40f, 0.31f, 0.22f));
             var soilPatch = SkyWorldPrefabUtility.Save(Root + "/Props/Soil patch.prefab", () =>
             {
                 var item = SkyWorldPrefabUtility.Node("Soil patch");
@@ -89,9 +90,9 @@ namespace Rainkeeper.Editor
             palette.Add(home);
             var cloudMaterials = new[]
             {
-                SkyWorldPrefabUtility.ColorMaterial(Root + "/Materials", "Distant cloud mist", new Color(0.77f, 0.86f, 0.89f)),
-                SkyWorldPrefabUtility.ColorMaterial(Root + "/Materials", "Middle cloud mist", new Color(0.85f, 0.91f, 0.93f)),
-                SkyWorldPrefabUtility.ColorMaterial(Root + "/Materials", "Lower cloud mist", new Color(0.89f, 0.94f, 0.94f))
+                SkyWorldPrefabUtility.ColorMaterial(materialsPath, "Distant cloud mist", new Color(0.77f, 0.86f, 0.89f)),
+                SkyWorldPrefabUtility.ColorMaterial(materialsPath, "Middle cloud mist", new Color(0.85f, 0.91f, 0.93f)),
+                SkyWorldPrefabUtility.ColorMaterial(materialsPath, "Lower cloud mist", new Color(0.89f, 0.94f, 0.94f))
             };
             var scenery = SkyWorldPrefabUtility.Save(Root + "/Assemblies/Rainkeeper Scenery.prefab", () =>
             {

@@ -4,8 +4,8 @@ namespace SkySuite
 {
     public sealed class SoothingAudio : MonoBehaviour
     {
-        public static readonly string[] Labels={"Harp garden","Forest dawn","Gentle stream","Soft wind","Silence"};
-        static readonly string[] ResourcesNames={"HarpGarden","ForestDawn","GentleStream","CloudreachWind"};
+        public static readonly string[] Labels={"Harp garden","Kalimba Relaxation Music","Meditation Impromptu 01","Soft wind","Silence"};
+        static readonly string[] ResourcesNames={"HarpGarden","KalimbaRelaxation","MeditationImpromptu01","CloudreachWind"};
         AudioSource[] voices;
         public int Choice{get;private set;}
         public float Volume{get;private set;}=0.28f;

@@ -1,61 +1,71 @@
 {
-  "generator": "generate_suite_audio.py",
-  "origin": "Original procedural synthesis; no external recordings or compositions.",
-  "verification": "Basic finite/peak checks only. Listening and preference review remains with the user.",
   "tracks": [
     {
       "name": "HarpGarden",
-      "description": "Original slow pentatonic harp-like plucks and soft echo; synthesized music.",
-      "duration_seconds": 36,
+      "duration_seconds": 36.0,
       "channels": 2,
       "sample_rate_hz": 22050,
       "pcm_bits": 16,
-      "peak": 0.24110439562514532,
-      "rms": 0.055,
-      "finite": true,
+      "peak": 0.2410888671875,
+      "rms": 0.054998321753670164,
       "clipped_samples": 0,
       "boundary_steps": [
-        0.0051605459559104115,
-        0.002345139663285854
+        0.005157470703125,
+        0.002349853515625
       ],
-      "recommended_unity_volume": 0.25,
-      "sha256": "9f13a498b2ef5312dd9b736c21f79479a8e80c5bc9619e490945e14ba628c4b5"
+      "sha256": "9f13a498b2ef5312dd9b736c21f79479a8e80c5bc9619e490945e14ba628c4b5",
+      "title": "Harp Garden",
+      "origin": "Original procedural synthesis"
     },
     {
-      "name": "ForestDawn",
-      "description": "Synthesized rustling air and sparse soft bird calls; not a field recording.",
-      "duration_seconds": 36,
+      "name": "KalimbaRelaxation",
+      "duration_seconds": 68.8,
       "channels": 2,
       "sample_rate_hz": 22050,
       "pcm_bits": 16,
-      "peak": 0.278083750806255,
-      "rms": 0.055,
-      "finite": true,
+      "peak": 0.22113037109375,
+      "rms": 0.042998689594979156,
       "clipped_samples": 0,
       "boundary_steps": [
-        0.04638358094319043,
-        0.010166940291714947
+        0.002044677734375,
+        0.001861572265625
       ],
-      "recommended_unity_volume": 0.25,
-      "sha256": "182262b501ac0c0604973afa9041a657601d1bae862251cc50da6013e783426b"
+      "sha256": "1645e63ff7fecb4209a02146983f35404d6363cebc6deafd7a1b4f050314ccf0",
+      "title": "Kalimba Relaxation Music",
+      "artist": "Kevin MacLeod (incompetech.com)",
+      "source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1900039",
+      "source_sha256": "96e24b49f4da2956bb626f1d7465b7cd7a0dc1e35565870c001e850b2140c6a0",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "excerpt_seconds": [
+        8.0,
+        80.0
+      ],
+      "overlap_seconds": 3.2
     },
     {
-      "name": "GentleStream",
-      "description": "Synthesized flowing-water noise and soft resonant burbles; not a field recording.",
-      "duration_seconds": 36,
+      "name": "MeditationImpromptu01",
+      "duration_seconds": 71.2,
       "channels": 2,
       "sample_rate_hz": 22050,
       "pcm_bits": 16,
-      "peak": 0.2440854601473689,
-      "rms": 0.055,
-      "finite": true,
+      "peak": 0.319976806640625,
+      "rms": 0.036104409655656595,
       "clipped_samples": 0,
       "boundary_steps": [
-        0.010629429891035321,
-        0.04687139246464457
+        0.000274658203125,
+        0.00091552734375
       ],
-      "recommended_unity_volume": 0.25,
-      "sha256": "3e061b97e355617f67571cc957803fa23fb434a96b74e764709a4245aa0fe411"
+      "sha256": "987d011de26e53ec03d81d23e75d95dddc582733dace9572ffaa2715b3fe2cab",
+      "title": "Meditation Impromptu 01",
+      "artist": "Kevin MacLeod (incompetech.com)",
+      "source": "https://www.incompetech.com/music/royalty-free/index.html?isrc=USUAN1100163",
+      "source_sha256": "ac1332a12fe020cbeee206c7f33a82e29109d5ce63636e3302454e3bdfc36187",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "excerpt_seconds": [
+        1.8,
+        76.0
+      ],
+      "overlap_seconds": 3.0
     }
   ]
 }

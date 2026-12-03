@@ -11,27 +11,25 @@ namespace Skyward.Editor
     public static class SkywardWorldPrefabs
     {
         static string Library=>SkyWorldPrefabUtility.Root("Skyward");
-        static string LayoutPath=>Library+"/Environments/Skyward Environment.prefab";
+        static string LayoutPath=>Library+"/Layouts/Skyward Environment.prefab";
 
         [MenuItem("Skyward/World building/Build prefab library")]
         public static void BuildLibrary()
         {
-            SkyWorldPrefabUtility.EnsureFolder(Library+"/Pieces");
-            SkyWorldPrefabUtility.EnsureFolder(Library+"/Environments");
             var pieces=new List<GameObject>();
-            var island=Model("Bare island","GardenIsland",3,SkyPrefabPivot.Top);pieces.Add(island);
+            var island=Model("Islands","Bare island","GardenIsland",3,SkyPrefabPivot.Top);pieces.Add(island);
             var trees=new GameObject[5];
             var clouds=new GameObject[5];
             for(int index=0;index<5;index++)
             {
                 string number=(index+1).ToString("00");
-                trees[index]=Model("Tree "+number,"Tree"+number,1.5f,SkyPrefabPivot.Bottom);pieces.Add(trees[index]);
-                clouds[index]=Model("Cloud "+number,"Cloud"+number,3,SkyPrefabPivot.Centre);pieces.Add(clouds[index]);
+                trees[index]=Model("Trees","Tree "+number,"Tree"+number,1.5f,SkyPrefabPivot.Bottom);pieces.Add(trees[index]);
+                clouds[index]=Model("Clouds","Cloud "+number,"Cloud"+number,3,SkyPrefabPivot.Centre);pieces.Add(clouds[index]);
             }
-            var plant=Model("Plant","Plant01",0.4f,SkyPrefabPivot.Bottom);pieces.Add(plant);
-            var bird=Model("Bird decoration","Bird",0.4f,SkyPrefabPivot.Bottom);pieces.Add(bird);
-            var wood=SkyWorldPrefabUtility.ColorMaterial(Library+"/Materials","Perch wood",new Color(0.55f,0.41f,0.29f));
-            var perch=SkyWorldPrefabUtility.Save(Library+"/Pieces/Bird perch.prefab",()=>
+            var plant=Model("Plants","Plant","Plant01",0.4f,SkyPrefabPivot.Bottom);pieces.Add(plant);
+            var bird=Model("Birds","Bird decoration","Bird",0.4f,SkyPrefabPivot.Bottom);pieces.Add(bird);
+            var wood=SkyWorldPrefabUtility.ColorMaterial(Library+"/Support/Materials","Perch wood",new Color(0.55f,0.41f,0.29f));
+            var perch=SkyWorldPrefabUtility.Save(Library+"/Props/Bird perch.prefab",()=>
             {
                 var root=SkyWorldPrefabUtility.Node("Bird perch (decoration)");
                 SkyWorldPrefabUtility.Primitive("Stem",PrimitiveType.Cylinder,root.transform,
@@ -41,8 +39,8 @@ namespace Skyward.Editor
                 return root;
             });
             pieces.Add(perch);
-            var home=SkyWorldPrefabUtility.Save(Library+"/Environments/Skyward Home.prefab",()=>Home(island,trees,plant));
-            var scenery=SkyWorldPrefabUtility.Save(Library+"/Environments/Skyward Scenery.prefab",()=>Scenery(island,trees,clouds));
+            var home=SkyWorldPrefabUtility.Save(Library+"/Assemblies/Skyward Home.prefab",()=>Home(island,trees,plant));
+            var scenery=SkyWorldPrefabUtility.Save(Library+"/Assemblies/Skyward Scenery.prefab",()=>Scenery(island,trees,clouds));
             SkyWorldPrefabUtility.Save(LayoutPath,()=>
             {
                 var root=SkyWorldPrefabUtility.CreateLayout("Skyward");
@@ -56,9 +54,9 @@ namespace Skyward.Editor
             SkyWorldPrefabUtility.ValidateLibrary("Skyward");
         }
 
-        static GameObject Model(string name,string source,float width,SkyPrefabPivot pivot)
+        static GameObject Model(string folder,string name,string source,float width,SkyPrefabPivot pivot)
         {
-            return SkyWorldPrefabUtility.Save(Library+"/Pieces/"+name+".prefab",
+            return SkyWorldPrefabUtility.Save(Library+"/"+folder+"/"+name+".prefab",
                 ()=>SkyWorldPrefabUtility.ModelPiece(name,source,width,pivot));
         }
 

@@ -23,7 +23,7 @@ namespace Cloudreach.Editor
         const string BuildFolder = "Builds/LegacyWindows";
         const string Root = "Assets/Cloudreach";
         const string Materials = Root + "/Art/Materials";
-        const string Prefabs = Root + "/Prefabs";
+        const string Prefabs = Root + "/Prefabs/Legacy";
         const string Profiles = Root + "/Profiles";
         static readonly Dictionary<string, Color> Palette = new Dictionary<string, Color>
         {

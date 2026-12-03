@@ -37,8 +37,8 @@ namespace SkySuite.Editor
 
             public Palette(string game)
             {
-                Root = SkyWorldPrefabUtility.Root(game) + "/Nature";
-                string folder = Root + "/Materials";
+                Root = SkyWorldPrefabUtility.Root(game);
+                string folder = Root + "/Support/Nature/Materials";
                 Stone = SkyWorldPrefabUtility.ColorMaterial(folder, "RockWarmStone", new Color(0.51f, 0.52f, 0.46f));
                 Slate = SkyWorldPrefabUtility.ColorMaterial(folder, "RockCoolSlate", new Color(0.36f, 0.43f, 0.44f));
                 Moss = SkyWorldPrefabUtility.ColorMaterial(folder, "RockMossSage", new Color(0.43f, 0.55f, 0.36f));
@@ -49,7 +49,7 @@ namespace SkySuite.Editor
             {
                 if (!meshes.TryGetValue(shape, out var mesh) || !mesh)
                 {
-                    mesh = SavedMesh(Root + "/Meshes", shape);
+                    mesh = SavedMesh(Root + "/Support/Nature/Meshes", shape);
                     meshes[shape] = mesh;
                 }
                 return mesh;

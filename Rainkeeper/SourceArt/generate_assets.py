@@ -11,8 +11,7 @@ import random
 from mathutils import Vector
 
 SOURCE = Path(__file__).resolve().parent
-ROOT = run_path(str(SOURCE / 'project_paths.py'))['PROJECT']
-OUTPUT = ROOT / 'Assets' / 'Cloudreach' / 'Art' / 'Models'
+OUTPUT = run_path(str(SOURCE / 'project_paths.py'))['MODEL_ASSETS']
 SOURCE.mkdir(parents=True, exist_ok=True)
 OUTPUT.mkdir(parents=True, exist_ok=True)
 random.seed(503)
