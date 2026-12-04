@@ -33,20 +33,25 @@ internal static class SelfTests
             {
                 var settings = preferences.Games[game].Settings!;
                 Require(settings.RoundTimerEnabled, game + " should default to timed rounds.");
+                Require(!settings.ShowPlayerTimer && settings.Fields(game)["showPlayerTimer"] is false,
+                    game + " should hide the player clock by default.");
                 settings.RoundTimerEnabled = false;
+                settings.ShowPlayerTimer = game == "Rainkeeper";
                 settings.DurationSeconds = 245;
                 settings.Normalize(game);
                 using var json = JsonDocument.Parse(JsonSerializer.Serialize(settings.Fields(game), WireJson.Options));
                 Require(json.RootElement.GetProperty("roundTimerEnabled").ValueKind == JsonValueKind.False &&
-                    json.RootElement.GetProperty("durationSeconds").GetDouble() == 245,
-                    game + " did not send a typed off switch with its saved duration.");
+                    json.RootElement.GetProperty("durationSeconds").GetDouble() == 245 &&
+                    json.RootElement.GetProperty("showPlayerTimer").GetBoolean() == (game == "Rainkeeper") &&
+                    Equals(settings.Fields(game, duringRound: true)["showPlayerTimer"], game == "Rainkeeper"),
+                    game + " did not send the deadline and display settings independently.");
             }
             var restored = LocalStore.Parse(JsonSerializer.Serialize(preferences, WireJson.Options));
             foreach (string game in GameLocator.Games)
             {
                 var settings = restored.Games[game].Settings!;
-                Require(!settings.RoundTimerEnabled && settings.DurationSeconds == 245,
-                    game + " did not retain the untimed preference and duration.");
+                Require(!settings.RoundTimerEnabled && settings.DurationSeconds == 245 && settings.ShowPlayerTimer == (game == "Rainkeeper"),
+                    game + " did not retain its timer preferences and duration.");
             }
             return Task.CompletedTask;
         });
@@ -167,23 +172,25 @@ internal static class SelfTests
             }
             return Task.CompletedTask;
         });
-        await Check("Cloud spawn boxes default off and preserve per-game opt-in in live commands", () =>
+        await Check("Cloud spawn boxes use per-game defaults and preserve explicit overrides in live commands", () =>
         {
             var preferences = LocalStore.Parse("{\"games\":{\"Cloudreach\":{\"settings\":{\"dwellSeconds\":2}}}}");
             foreach (string title in GameLocator.Games)
             {
                 var settings = preferences.Games[title].Settings!;
-                Require(!settings.UseCloudSpawnBoxes && Equals(settings.Fields(title)["useCloudSpawnBoxes"], false),
-                    "Profiles without a cloud box choice must use the original layout.");
-                settings.UseCloudSpawnBoxes = true;
+                bool enabledByDefault = title == "Cloudreach";
+                Require(settings.UseCloudSpawnBoxes == enabledByDefault && Equals(settings.Fields(title)["useCloudSpawnBoxes"], enabledByDefault),
+                    title + " did not use its cloud box default.");
+                settings.UseCloudSpawnBoxes = !enabledByDefault;
             }
             var restored = LocalStore.Parse(JsonSerializer.Serialize(preferences, WireJson.Options));
             foreach (string title in GameLocator.Games)
             {
                 var settings = restored.Games[title].Settings!;
-                Require(settings.UseCloudSpawnBoxes && settings.ReportsUseCloudSpawnBoxes &&
-                    Equals(settings.Fields(title, duringRound: true)["useCloudSpawnBoxes"], true),
-                    "The enabled box preference must remain an explicit Boolean in live commands.");
+                bool enabledOverride = title != "Cloudreach";
+                Require(settings.UseCloudSpawnBoxes == enabledOverride && settings.ReportsUseCloudSpawnBoxes &&
+                    Equals(settings.Fields(title, duringRound: true)["useCloudSpawnBoxes"], enabledOverride),
+                    "The saved box preference must remain an explicit Boolean in live commands.");
             }
             return Task.CompletedTask;
         });
@@ -191,24 +198,24 @@ internal static class SelfTests
         {
             var preferences = LocalStore.Parse("{\"games\":{\"Cloudreach\":{\"settings\":{\"difficulty\":2,\"dwellSeconds\":4}}}}");
             var cloud = preferences.Games["Cloudreach"].Settings!;
-            Require(cloud.CloudRotation && Equals(cloud.Fields("Cloudreach")["cloudRotation"], true), "Old preferences must keep clouds facing the player.");
+            Require(!cloud.CloudRotation && Equals(cloud.Fields("Cloudreach")["cloudRotation"], false), "Clouds should default to keeping their authored rotation.");
             Require(cloud.StaggeredCloudArrivals && Equals(cloud.Fields("Cloudreach")["staggeredCloudArrivals"], true),
                 "Staggered arrivals did not default on for older profiles.");
-            Require(cloud.ShowPlayerScore && cloud.CloudSpeed == 0.12 && cloud.CloudSize == 1 && cloud.CloudCount == 16 && cloud.CloudTint == "#F5F6E8" && cloud.CloudDirection == "Both", "Old preferences did not receive the new Cloudreach defaults.");
-            Require(!cloud.CloudRandomSpeed && cloud.CloudMinSpeed == 0.08 && cloud.CloudMaxSpeed == 0.22, "Old preferences must default to fixed speed and a usable random range.");
+            Require(cloud.ShowPlayerScore && cloud.CloudSpeed == 0.12 && cloud.CloudSize == 1 && cloud.CloudCount == 64 && cloud.CloudTint == "#F5F6E8" && cloud.CloudDirection == "Both", "A profile with missing values did not receive the Cloudreach defaults.");
+            Require(cloud.CloudRandomSpeed && cloud.CloudMinSpeed == 0.5 && cloud.CloudMaxSpeed == 1.0, "Cloudreach should default to random speed from 0.50 to 1.00 m/s.");
             Require(cloud.Difficulty == 0 && cloud.DwellSeconds == 4, "Cloudreach must use explicit speed and its extended dwell range.");
             cloud.CloudSpeed = 0.36; cloud.CloudSize = 1.25; cloud.CloudCount = 28; cloud.CloudTint = "#23ABCD"; cloud.CloudDirection = "FromTop"; cloud.ShowPlayerScore = false;
-            cloud.CloudRotation = false;
+            cloud.CloudRotation = true;
             cloud.StaggeredCloudArrivals = false;
-            cloud.CloudRandomSpeed = true; cloud.CloudMinSpeed = 0.16; cloud.CloudMaxSpeed = 0.45;
+            cloud.CloudRandomSpeed = false; cloud.CloudMinSpeed = 0.16; cloud.CloudMaxSpeed = 0.45;
             var restored = LocalStore.Parse(JsonSerializer.Serialize(preferences, WireJson.Options)).Games["Cloudreach"].Settings!;
             Require(restored.CloudSpeed == 0.36 && restored.CloudSize == 1.25 && restored.CloudCount == 28 && restored.CloudTint == "#23ABCD" && restored.CloudDirection == "FromTop" && !restored.ShowPlayerScore, "Cloudreach preferences lost an explicit value.");
             using var fields = JsonDocument.Parse(JsonSerializer.Serialize(restored.Fields("Cloudreach"), WireJson.Options));
-            Require(restored.CloudRandomSpeed && restored.CloudMinSpeed == 0.16 && restored.CloudMaxSpeed == 0.45, "The random speed range did not survive preference round-tripping.");
-            Require(fields.RootElement.GetProperty("cloudRandomSpeed").ValueKind == JsonValueKind.True &&
+            Require(!restored.CloudRandomSpeed && restored.CloudMinSpeed == 0.16 && restored.CloudMaxSpeed == 0.45, "The saved speed mode and range did not survive preference round-tripping.");
+            Require(fields.RootElement.GetProperty("cloudRandomSpeed").ValueKind == JsonValueKind.False &&
                 fields.RootElement.GetProperty("cloudMinSpeed").GetDouble() == 0.16 && fields.RootElement.GetProperty("cloudMaxSpeed").GetDouble() == 0.45,
                 "Random speed fields have the wrong protocol values or types.");
-            Require(!restored.CloudRotation && fields.RootElement.GetProperty("cloudRotation").ValueKind == JsonValueKind.False, "Disabled cloud rotation did not persist as a boolean.");
+            Require(restored.CloudRotation && fields.RootElement.GetProperty("cloudRotation").ValueKind == JsonValueKind.True, "Enabled cloud rotation did not persist as a boolean.");
             Require(!restored.StaggeredCloudArrivals && fields.RootElement.GetProperty("staggeredCloudArrivals").ValueKind == JsonValueKind.False,
                 "Staggered arrivals off did not round-trip as a boolean.");
             Require(!restored.Fields("Skyward").ContainsKey("cloudRotation") && !restored.Fields("Rainkeeper").ContainsKey("cloudRotation"), "Cloud rotation leaked to another game.");

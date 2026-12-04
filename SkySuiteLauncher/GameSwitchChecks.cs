@@ -22,7 +22,7 @@ internal sealed partial class MainForm
             {
                 ["Cloudreach"] = new()
                 {
-                    DurationSeconds = 110, DwellSeconds = 4.4, Difficulty = 0, InputMode = 1, LeftController = true, Posture = "LyingDown",
+                    DurationSeconds = 110, ShowPlayerTimer = true, DwellSeconds = 4.4, Difficulty = 0, InputMode = 1, LeftController = true, Posture = "LyingDown",
                     AudioChoice = 1, AudioVolume = 0.5, AscentEnabled = true, ShowConfigurationDebug = true,
                     CloudSpeed = 0.24, CloudRandomSpeed = true, CloudMinSpeed = 0.16, CloudMaxSpeed = 0.45,
                     CloudSize = 1.6, CloudCount = 24, CloudTint = "#224466", CloudDirection = "FromBottom",
@@ -39,7 +39,7 @@ internal sealed partial class MainForm
                 },
                 ["Skyward"] = new()
                 {
-                    DurationSeconds = 210, DwellSeconds = 1.8, Difficulty = 2, InputMode = 0, LeftController = true, Posture = "Standing",
+                    DurationSeconds = 210, ShowPlayerTimer = false, DwellSeconds = 1.8, Difficulty = 2, InputMode = 0, LeftController = true, Posture = "Standing",
                     AudioChoice = 2, AudioVolume = 0.75, AscentEnabled = false, ShowConfigurationDebug = false,
                     PlatformSpeedMultiplier = 1.45, CloudBoxDirection = "FromTop",
                     CloudSpeed = 0.12, CloudSize = 1, CloudCount = 16, CloudTint = "#F5F6E8", CloudDirection = "Both", ShowPlayerScore = true
@@ -57,6 +57,8 @@ internal sealed partial class MainForm
                 ResetRequire(ResetJson(Profile.Settings!) == ResetJson(expected[selected]), "Game selection mutated the stored settings for " + selected);
                 ResetRequire(roundTimer.Checked == expected[selected].RoundTimerEnabled && duration.Enabled == roundTimer.Checked,
                     "Game selection did not restore the round timer state for " + selected);
+                ResetRequire(playerTimer.Checked == expected[selected].ShowPlayerTimer && playerTimer.Enabled,
+                    "Game selection did not restore an independently editable player timer for " + selected);
                 ResetRequire(reportsFolder.Enabled && !report.Enabled, "The saved reports folder must be available with the game closed.");
                 ResetRequire(capturePoses.Checked == expected[selected].CapturePoses,
                     "Game selection did not restore the motion recording preference for " + selected);
@@ -109,8 +111,10 @@ internal sealed partial class MainForm
             expected["Cloudreach"].CloudMinSpeed = expected["Cloudreach"].CloudMaxSpeed = 0.30;
             duration.Value = 127m; cloudSpeed.Value = 0.42m; cloudSize.Value = 210m; cloudDirection.SelectedIndex = 1;
             roundTimer.Checked = false;
+            playerTimer.Checked = false;
             expected["Cloudreach"].DurationSeconds = 127;
             expected["Cloudreach"].RoundTimerEnabled = false;
+            expected["Cloudreach"].ShowPlayerTimer = false;
             expected["Cloudreach"].CloudSpeed = 0.42;
             expected["Cloudreach"].CloudSize = 2.1;
             expected["Cloudreach"].CloudDirection = "FromLeft";
@@ -176,6 +180,8 @@ internal sealed partial class MainForm
                     "A legacy game allowed starting with recording unchecked or did not show the compatibility hint.");
                 ResetRequire(!masterControl.Enabled && !masterControl.Checked, "The launcher allowed Master control on an older executable.");
                 ResetRequire(!resetScene.Enabled, "The launcher allowed scene reset on an older executable.");
+                ResetRequire(!playerTimer.Enabled && !playerTimer.Checked && !Profile.Settings!.ShowPlayerTimer,
+                    "A legacy build enabled or overwrote the saved timer display preference.");
                 capturePoses.Checked = true;
                 ResetRequire(start.Enabled && Profile.Settings!.CapturePoses,
                     "Opting in did not enable starting a legacy game or update the saved choice.");
@@ -206,12 +212,12 @@ internal sealed partial class MainForm
                 var playing = new GameState
                 {
                     State = "Playing", WorldReady = true, CanStop = true, CanResetScene = true, HeadTracked = true, MasterControlEnabled = false,
-                    Settings = new ReportedGameSettings { CapturePoses = false, ParticipantCode = "P014", UseCloudSpawnBoxes = true }
+                    Settings = new ReportedGameSettings { CapturePoses = false, ParticipantCode = "P014", UseCloudSpawnBoxes = true, ShowPlayerTimer = true }
                 };
                 AcceptState(playing);
                 ResetRequire(!participantCode.Enabled && !apply.Enabled && participantCode.Text == "P014",
                     "The participant code could change during a round.");
-                ResetRequire(masterControl.Enabled && !duration.Enabled && !volume.Enabled && !useCloudSpawnBoxes.Enabled && !calibrate.Enabled,
+                ResetRequire(masterControl.Enabled && !duration.Enabled && !volume.Enabled && !useCloudSpawnBoxes.Enabled && !playerTimer.Enabled && !calibrate.Enabled,
                     "Master control off allowed live changes, or could not be switched on during play.");
                 ResetRequire(resetScene.Enabled && stop.Enabled, "Playing rounds must allow Stop round and scene reset independently.");
                 ShowMasterControl(true);
@@ -221,7 +227,7 @@ internal sealed partial class MainForm
                 playing.CanConfigure = true;
                 AcceptState(playing);
                 ResetRequire(apply.Enabled && duration.Enabled && volume.Enabled && platformSpeed.Enabled &&
-                    useCloudSpawnBoxes.Enabled && masterControl.Checked,
+                    useCloudSpawnBoxes.Enabled && playerTimer.Enabled && masterControl.Checked,
                     "A confirmed Master control change did not unlock gameplay settings.");
                 ResetRequire(!participantCode.Enabled && !capturePoses.Enabled && !posture.Enabled && !calibrate.Enabled && !start.Enabled,
                     "Master control unlocked a round's fixed settings or start/calibration.");

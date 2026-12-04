@@ -17,6 +17,7 @@
 
 tmp
 /.codex/
+/.codex-docs/
 
 # Local output from the Unity projects.
 /*/[Ll]ibrary/
@@ -122,8 +123,8 @@ crashlytics-build.properties
 /[Aa]ssets/**/TDImportCache.meta
 
 # Unity Crash Recovery generated files
-/[Aa]ssets/_Recovery/
-/[Aa]ssets/_Recovery.meta
+**/[Aa]ssets/_Recovery/
+**/[Aa]ssets/_Recovery.meta
 
 # Addressables default ignores, before user customizations
 # By default, Addressables content builds will generate addressables_content_state.bin

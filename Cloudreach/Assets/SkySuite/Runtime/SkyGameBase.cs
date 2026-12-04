@@ -28,6 +28,7 @@ namespace SkySuite
         public GameObject BirdModel, PlantModel;
         public float SessionDuration=180, DwellSeconds=1.5f;
         public bool RoundTimerEnabled = true;
+        public bool ShowPlayerTimer { get; private set; }
         public int Difficulty;
         public int InputMode=2;
         public bool CapturePoses=true;
@@ -110,7 +111,7 @@ namespace SkySuite
         static void ClearPendingSceneReset() => pendingSceneReset = null;
 
         public bool MasterControlEnabled { get; private set; }
-        public bool UseCloudSpawnBoxes { get; private set; }
+        public bool UseCloudSpawnBoxes { get; private set; } = true;
         public bool SceneResetting { get; private set; }
         public bool CanResetScene => SettingsReady && gameObject.scene.buildIndex >= 0;
         bool RoundInProgress => IsPlaying || State == SkySessionState.Paused;
@@ -179,6 +180,7 @@ namespace SkySuite
             WorldFrame=new GameObject(GameTitle+" / persistent world").transform;
             Calibrate();EnvironmentLayout=SkyEnvironmentLayout.Resolve(this,EnvironmentLayout);CreateWorld();WorldReady=true;
             Menu.Refresh();
+            SkyPlayerTimer.Create(this);
             SubsystemManager.GetSubsystems(subsystems);
             foreach(var subsystem in subsystems)subsystem.trackingOriginUpdated+=OriginChanged;
             if (SceneResetting)
@@ -255,7 +257,7 @@ namespace SkySuite
                 HeadRotation = CapturePoses ? Input.Head.transform.rotation : (Quaternion?)null,
                 Coordinates = "Unity world meters; quaternion x,y,z,w; calibrated +Z forward, +X right, +Y up"
             };
-            settingsSnapshot=new{Game=GameTitle,Posture=Posture.ToString(),Difficulty,SessionDuration,RoundTimerEnabled,DwellSeconds,CapturePoses,InputMode=InputModeName,
+            settingsSnapshot=new{Game=GameTitle,Posture=Posture.ToString(),Difficulty,SessionDuration,RoundTimerEnabled,ShowPlayerTimer,DwellSeconds,CapturePoses,InputMode=InputModeName,
                 Controller=Input.ControllerSide,Audio=SoothingAudio.Labels[Audio.Choice],AudioVolume=Audio.Volume,ShowConfigurationDebug,MasterControlEnabled,UseCloudSpawnBoxes,Additional=AdditionalSettings()};
             environmentSnapshot = new
             {
@@ -399,6 +401,7 @@ namespace SkySuite
             bool postureChanged=Posture!=settings.Posture;
             SessionDuration=settings.DurationSeconds;DwellSeconds=settings.DwellSeconds;
             RoundTimerEnabled = settings.RoundTimerEnabled;
+            ShowPlayerTimer = settings.ShowPlayerTimer;
             UseCloudSpawnBoxes = settings.UseCloudSpawnBoxes;
             CapturePoses = settings.CapturePoses;
             ParticipantCode = settings.ParticipantCode;

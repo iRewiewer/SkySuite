@@ -47,6 +47,8 @@ internal sealed partial class MainForm : Form
     readonly ComboBox sound = Choice("Harp garden", "Kalimba Relaxation Music", "Meditation Impromptu 01", "Soft wind", "Silence");
     readonly NumericUpDown duration = Number(10, GameSettings.MaximumScalarTuning, 180, 0, 10);
     readonly CheckBox roundTimer = new() { Text = "Round time limit", AutoSize = true, Checked = true };
+    readonly CheckBox playerTimer = new() { Text = "Show player timer", AutoSize = true,
+        AccessibleDescription = "Shows the round clock in the game view." };
     readonly NumericUpDown dwell = Number(1, GameSettings.MaximumScalarTuning, 1.5m, 1, 0.1m);
     readonly NumericUpDown volume = Number(0, 100, 28, 0, 5);
     readonly CheckBox ascent = new() { Text = "Gentle ascent between Skyward levels", AutoSize = true };
@@ -58,16 +60,16 @@ internal sealed partial class MainForm : Form
     readonly TextBox participantCode = new() { AccessibleName = "Participant code (optional)" };
     readonly Label participantHelp = LabelText(ParticipantCodeHelp, 9, false, Muted);
     readonly NumericUpDown cloudSpeed = Number(0.02m, GameSettings.MaximumScalarTuning, 0.12m, 2, 0.02m);
-    readonly CheckBox cloudRandomSpeed = new() { Text = "Random speed", AutoSize = true };
-    readonly NumericUpDown cloudMinSpeed = Number(0.02m, GameSettings.MaximumScalarTuning, 0.08m, 2, 0.02m);
-    readonly NumericUpDown cloudMaxSpeed = Number(0.02m, GameSettings.MaximumScalarTuning, 0.22m, 2, 0.02m);
+    readonly CheckBox cloudRandomSpeed = new() { Text = "Random speed", AutoSize = true, Checked = true };
+    readonly NumericUpDown cloudMinSpeed = Number(0.02m, GameSettings.MaximumScalarTuning, (decimal)GameSettings.DefaultCloudMinSpeed, 2, 0.02m);
+    readonly NumericUpDown cloudMaxSpeed = Number(0.02m, GameSettings.MaximumScalarTuning, (decimal)GameSettings.DefaultCloudMaxSpeed, 2, 0.02m);
     readonly NumericUpDown cloudSize = Number(40, GameSettings.MaximumScalarTuning * 100m, 100, 0, 10);
-    readonly NumericUpDown cloudCount = Number(4, GameSettings.MaximumCloudreachCloudCount, 16, 0, 1);
+    readonly NumericUpDown cloudCount = Number(4, GameSettings.MaximumCloudreachCloudCount, GameSettings.DefaultCloudCount, 0, 1);
     readonly ComboBox cloudDirection = Choice("Both sides", "Left", "Right", "Top", "Bottom");
     readonly ComboBox cloudBoxDirection = Choice("Left (−X)", "Right (+X)", "Back (−Z)", "Front (+Z)");
     readonly CheckBox useCloudSpawnBoxes = new() { Text = "Use cloud spawn boxes", AutoSize = true };
     static readonly string[] CloudBoxDirections = ["FromLeft", "FromRight", "FromTop", "FromBottom"];
-    readonly CheckBox cloudRotation = new() { Text = "Cloud rotation (face player)", AutoSize = true, Checked = true };
+    readonly CheckBox cloudRotation = new() { Text = "Cloud rotation (face player)", AutoSize = true };
     readonly CheckBox staggeredCloudArrivals = new() { Text = "Staggered cloud arrivals", AutoSize = true, Checked = true };
     readonly Button cloudTint = new RoundedButton() { FlatStyle = FlatStyle.Flat, Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(12, 6, 12, 6), Cursor = Cursors.Hand, Margin = Padding.Empty };
     readonly CheckBox playerScore = new() { Text = "Show player score in headset", AutoSize = true, Checked = true };
@@ -190,7 +192,7 @@ internal sealed partial class MainForm : Form
         apply.Anchor = AnchorStyles.Right; apply.Margin = Padding.Empty;
         footer.Controls.Add(settingsHint, 0, 0); footer.Controls.Add(apply, 1, 0);
         root.Controls.Add(footer, 0, 4);
-        settingsControls.AddRange([posture, difficulty, interaction, hand, duration, roundTimer, dwell, sound, volume, ascent, platformSpeed, configurationDebug, capturePoses,
+        settingsControls.AddRange([posture, difficulty, interaction, hand, duration, roundTimer, playerTimer, dwell, sound, volume, ascent, platformSpeed, configurationDebug, capturePoses,
             cloudSpeed, cloudRandomSpeed, cloudMinSpeed, cloudMaxSpeed, cloudSize, cloudCount, cloudDirection, cloudBoxDirection, cloudTint, cloudRotation, useCloudSpawnBoxes,
             staggeredCloudArrivals, playerScore,
             rainCloudSpeed, rainGardenCloudSpacing, rainSkyCloudsPerAltitude, rainUseZoneCloudSpeed, rainZoneCloudSpeed]);
@@ -300,13 +302,15 @@ internal sealed partial class MainForm : Form
         var timing = new TableLayoutPanel
         {
             Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            ColumnCount = 1, RowCount = 2, Margin = Padding.Empty
+            ColumnCount = 1, RowCount = 3, Margin = Padding.Empty
         };
         timing.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         timing.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         timing.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        timing.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         timing.Controls.Add(Field("Round duration (seconds)", duration), 0, 0);
         timing.Controls.Add(CheckField(roundTimer), 0, 1);
+        timing.Controls.Add(CheckField(playerTimer), 0, 2);
         grid.Controls.Add(Field("Posture", posture), 0, 0);
         grid.Controls.Add(timing, 1, 0);
         grid.Controls.Add(Field("Interaction", interaction), 0, 1); grid.Controls.Add(Field("Controller", hand), 1, 1);
@@ -536,6 +540,7 @@ internal sealed partial class MainForm : Form
         cloudRandomSpeed.CheckedChanged += (_, _) => SettingsChanged();
         useCloudSpawnBoxes.CheckedChanged += (_, _) => SettingsChanged();
         roundTimer.CheckedChanged += (_, _) => SettingsChanged();
+        playerTimer.CheckedChanged += (_, _) => SettingsChanged();
         cloudMinSpeed.ValueChanged += (_, _) => CloudSpeedRangeChanged(cloudMinSpeed);
         cloudMaxSpeed.ValueChanged += (_, _) => CloudSpeedRangeChanged(cloudMaxSpeed);
         ascent.CheckedChanged += (_, _) => SettingsChanged();
@@ -831,6 +836,7 @@ internal sealed partial class MainForm : Form
             difficulty.SelectedIndex = s.Difficulty; interaction.SelectedIndex = s.InputMode; hand.SelectedIndex = s.LeftController ? 1 : 0;
             duration.Value = (decimal)s.DurationSeconds; dwell.Value = (decimal)s.DwellSeconds;
             roundTimer.Checked = s.RoundTimerEnabled;
+            playerTimer.Checked = s.ShowPlayerTimer;
             // The native list temporarily exposes its hovered row as SelectedIndex.
             // Reapplying the polled choice while it is open sends the highlight back to the saved row.
             if (!sound.DroppedDown)
@@ -869,7 +875,8 @@ internal sealed partial class MainForm : Form
 
     GameSettings ReadSettings() => new()
     {
-        DurationSeconds = (double)duration.Value, RoundTimerEnabled = roundTimer.Checked, DwellSeconds = (double)dwell.Value,
+        DurationSeconds = (double)duration.Value, RoundTimerEnabled = roundTimer.Checked, ShowPlayerTimer = playerTimer.Checked,
+        DwellSeconds = (double)dwell.Value,
         Difficulty = game == "Cloudreach" ? 0 : Math.Max(0, difficulty.SelectedIndex), InputMode = Math.Max(0, interaction.SelectedIndex),
         LeftController = hand.SelectedIndex == 1,
         Posture = game == "Cloudreach" ? "LyingDown" : posture.SelectedIndex == 1 ? "Standing" : "Seated",
@@ -1269,6 +1276,10 @@ internal sealed partial class MainForm : Form
             {
                 settings.UseCloudSpawnBoxes = Profile.Settings.UseCloudSpawnBoxes;
             }
+            if (!result.Settings.ReportsShowPlayerTimer)
+            {
+                settings.ShowPlayerTimer = Profile.Settings.ShowPlayerTimer;
+            }
             Profile.Settings = settings;
             FillSettings();
             SavePreferences();
@@ -1325,6 +1336,7 @@ internal sealed partial class MainForm : Form
         participantHelp.ForeColor = codeValid && !codeUnavailable ? Muted : Color.FromArgb(153, 81, 40);
         foreach (var item in settingsControls) item.Enabled = configurable;
         useCloudSpawnBoxes.Enabled = configurable && (!open || state?.Settings?.ReportsUseCloudSpawnBoxes == true);
+        playerTimer.Enabled = configurable && (!open || state?.Settings?.ReportsShowPlayerTimer == true);
         capturePoses.Enabled = betweenRounds;
         duration.Enabled = configurable && roundTimer.Checked;
         cloudSpeed.Enabled = configurable && game == "Cloudreach" && !randomSpeed;
@@ -1483,6 +1495,8 @@ internal sealed partial class MainForm : Form
         Add(duration, "round duration", s => s.DurationSeconds, s => duration.Value = (decimal)s.DurationSeconds, s => $"{s.DurationSeconds:0} seconds");
         Add(roundTimer, "round time limit", s => s.RoundTimerEnabled,
             s => roundTimer.Checked = s.RoundTimerEnabled, s => s.RoundTimerEnabled ? "On" : "Off");
+        Add(playerTimer, "player timer", s => s.ShowPlayerTimer,
+            s => playerTimer.Checked = s.ShowPlayerTimer, s => s.ShowPlayerTimer ? "On" : "Off");
         Add(interaction, "interaction", s => s.InputMode, s => interaction.SelectedIndex = s.InputMode, s => interaction.Items[s.InputMode]!.ToString()!);
         Add(hand, "controller", s => s.LeftController, s => hand.SelectedIndex = s.LeftController ? 1 : 0, s => s.LeftController ? "Left controller" : "Right controller");
         Add(sound, "soundscape", s => s.AudioChoice, s => sound.SelectedIndex = s.AudioChoice, s => sound.Items[s.AudioChoice]!.ToString()!);

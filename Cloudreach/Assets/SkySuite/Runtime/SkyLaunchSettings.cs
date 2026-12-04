@@ -9,12 +9,12 @@ namespace SkySuite
     {
         public static readonly string[] Directions = { "Both", "FromLeft", "FromRight", "FromTop", "FromBottom" };
         public float Speed = 0.12f, Size = 1;
-        public bool RandomSpeed;
-        public float MinSpeed = 0.08f, MaxSpeed = 0.22f;
-        public int Count = 16;
+        public bool RandomSpeed = true;
+        public float MinSpeed = 0.5f, MaxSpeed = 1.0f;
+        public int Count = 64;
         public string Tint = "#F5F6E8", Direction = "Both";
         public bool ShowPlayerScore = true;
-        public bool CloudRotation = true;
+        public bool CloudRotation;
         public bool StaggeredCloudArrivals = true;
 
         public CloudreachOptions Copy() => (CloudreachOptions)MemberwiseClone();
@@ -37,6 +37,7 @@ namespace SkySuite
         public float DurationSeconds, DwellSeconds, AudioVolume;
         public int Difficulty, InputMode, AudioChoice;
         public bool LeftController, AscentEnabled, ShowConfigurationDebug, RoundTimerEnabled, CapturePoses;
+        public bool ShowPlayerTimer;
         public string ParticipantCode;
         public bool UseCloudSpawnBoxes;
         public CloudPosture Posture;
@@ -48,6 +49,7 @@ namespace SkySuite
             {
                 DurationSeconds = game.SessionDuration,
                 RoundTimerEnabled = game.RoundTimerEnabled,
+                ShowPlayerTimer = game.ShowPlayerTimer,
                 UseCloudSpawnBoxes = game.UseCloudSpawnBoxes,
                 CapturePoses = game.CapturePoses,
                 ParticipantCode = game.ParticipantCode ?? string.Empty,
@@ -64,6 +66,7 @@ namespace SkySuite
             };
             settings.DurationSeconds = Number(values, "durationSeconds", settings.DurationSeconds, 10, MaximumScalarTuning);
             settings.RoundTimerEnabled = Boolean(values, "roundTimerEnabled", settings.RoundTimerEnabled);
+            settings.ShowPlayerTimer = Boolean(values, "showPlayerTimer", settings.ShowPlayerTimer);
             settings.UseCloudSpawnBoxes = Boolean(values, "useCloudSpawnBoxes", settings.UseCloudSpawnBoxes);
             settings.CapturePoses = Boolean(values, "capturePoses", settings.CapturePoses);
             settings.ParticipantCode = ReadParticipantCode(values, settings.ParticipantCode);
@@ -188,6 +191,7 @@ namespace SkySuite
             {
                 ["durationSeconds"] = game.SessionDuration,
                 ["roundTimerEnabled"] = game.RoundTimerEnabled,
+                ["showPlayerTimer"] = game.ShowPlayerTimer,
                 ["useCloudSpawnBoxes"] = game.UseCloudSpawnBoxes,
                 ["capturePoses"] = game.CapturePoses,
                 ["participantCode"] = game.ParticipantCode ?? string.Empty,

@@ -33,6 +33,7 @@ namespace SkySuite
         public float DurationSeconds, DwellSeconds, AudioVolume, PlatformSpeedMultiplier;
         public int Difficulty, InputMode, AudioChoice;
         public bool LeftController, AscentEnabled, ShowConfigurationDebug, RoundTimerEnabled, CapturePoses;
+        public bool ShowPlayerTimer;
         public string ParticipantCode;
         public bool UseCloudSpawnBoxes;
         public string CloudBoxDirection;
@@ -45,6 +46,7 @@ namespace SkySuite
             {
                 DurationSeconds = game.SessionDuration,
                 RoundTimerEnabled = game.RoundTimerEnabled,
+                ShowPlayerTimer = game.ShowPlayerTimer,
                 UseCloudSpawnBoxes = game.UseCloudSpawnBoxes,
                 CloudBoxDirection = game.CloudBoxDirection,
                 CapturePoses = game.CapturePoses,
@@ -63,6 +65,7 @@ namespace SkySuite
             };
             settings.DurationSeconds = Number(values, "durationSeconds", settings.DurationSeconds, 10, MaximumScalarTuning);
             settings.RoundTimerEnabled = Boolean(values, "roundTimerEnabled", settings.RoundTimerEnabled);
+            settings.ShowPlayerTimer = Boolean(values, "showPlayerTimer", settings.ShowPlayerTimer);
             settings.UseCloudSpawnBoxes = Boolean(values, "useCloudSpawnBoxes", settings.UseCloudSpawnBoxes);
             if (values["cloudBoxDirection"] is JToken boxDirection)
             {
@@ -197,6 +200,7 @@ namespace SkySuite
             {
                 ["durationSeconds"] = game.SessionDuration,
                 ["roundTimerEnabled"] = game.RoundTimerEnabled,
+                ["showPlayerTimer"] = game.ShowPlayerTimer,
                 ["useCloudSpawnBoxes"] = game.UseCloudSpawnBoxes,
                 ["cloudBoxDirection"] = game.CloudBoxDirection,
                 ["capturePoses"] = game.CapturePoses,

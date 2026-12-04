@@ -154,9 +154,9 @@ namespace SkySuite
         }
         IEnumerator CheckCloudreachBoxes()
         {
-            if (game.UseCloudSpawnBoxes && string.IsNullOrEmpty(SkyLauncherConnection.Argument("--skysuite-config")))
+            if (!game.UseCloudSpawnBoxes && string.IsNullOrEmpty(SkyLauncherConnection.Argument("--skysuite-config")))
             {
-                failures.Add("Cloudreach opted into spawn boxes at startup without launch settings.");
+                failures.Add("Cloudreach did not use spawn boxes by default at startup.");
                 yield break;
             }
             if (!game.UseCloudSpawnBoxes)

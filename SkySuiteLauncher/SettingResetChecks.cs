@@ -23,7 +23,7 @@ internal sealed partial class MainForm
                 SelectGame(selected);
                 foreach (var test in ResetCases(selected))
                 {
-                    bool randomSpeed = test.Input == cloudRandomSpeed || test.Input == cloudMinSpeed || test.Input == cloudMaxSpeed;
+                    bool randomSpeed = test.Input == cloudMinSpeed || test.Input == cloudMaxSpeed;
                     bool zoneSpeed = test.Input == rainZoneCloudSpeed;
                     SeedResetProfile(test.Property == nameof(GameSettings.InputMode) ? 0 : 2,
                         randomSpeed, zoneSpeed, timerEnabled: test.Input != roundTimer);
@@ -132,6 +132,7 @@ internal sealed partial class MainForm
     {
         yield return (duration, nameof(GameSettings.DurationSeconds), 180d);
         yield return (roundTimer, nameof(GameSettings.RoundTimerEnabled), true);
+        yield return (playerTimer, nameof(GameSettings.ShowPlayerTimer), false);
         yield return (interaction, nameof(GameSettings.InputMode), 2);
         yield return (hand, nameof(GameSettings.LeftController), false);
         yield return (sound, nameof(GameSettings.AudioChoice), 0);
@@ -139,18 +140,18 @@ internal sealed partial class MainForm
         yield return (capturePoses, nameof(GameSettings.CapturePoses), false);
         yield return (configurationDebug, nameof(GameSettings.ShowConfigurationDebug), false);
         yield return (dwell, nameof(GameSettings.DwellSeconds), 1.5d);
-        yield return (useCloudSpawnBoxes, nameof(GameSettings.UseCloudSpawnBoxes), false);
+        yield return (useCloudSpawnBoxes, nameof(GameSettings.UseCloudSpawnBoxes), selected == "Cloudreach");
         if (selected == "Cloudreach")
         {
             yield return (cloudSpeed, nameof(GameSettings.CloudSpeed), 0.12d);
-            yield return (cloudRandomSpeed, nameof(GameSettings.CloudRandomSpeed), false);
-            yield return (cloudMinSpeed, nameof(GameSettings.CloudMinSpeed), 0.08d);
-            yield return (cloudMaxSpeed, nameof(GameSettings.CloudMaxSpeed), 0.22d);
+            yield return (cloudRandomSpeed, nameof(GameSettings.CloudRandomSpeed), true);
+            yield return (cloudMinSpeed, nameof(GameSettings.CloudMinSpeed), 0.5d);
+            yield return (cloudMaxSpeed, nameof(GameSettings.CloudMaxSpeed), 1.0d);
             yield return (cloudSize, nameof(GameSettings.CloudSize), 1d);
-            yield return (cloudCount, nameof(GameSettings.CloudCount), 16);
+            yield return (cloudCount, nameof(GameSettings.CloudCount), 64);
             yield return (cloudTint, nameof(GameSettings.CloudTint), "#F5F6E8");
             yield return (cloudDirection, nameof(GameSettings.CloudDirection), "Both");
-            yield return (cloudRotation, nameof(GameSettings.CloudRotation), true);
+            yield return (cloudRotation, nameof(GameSettings.CloudRotation), false);
             yield return (staggeredCloudArrivals, nameof(GameSettings.StaggeredCloudArrivals), true);
             yield return (playerScore, nameof(GameSettings.ShowPlayerScore), true);
         }
@@ -179,14 +180,14 @@ internal sealed partial class MainForm
     {
         Profile.Settings = new GameSettings
         {
-            DurationSeconds = 90, RoundTimerEnabled = timerEnabled, DwellSeconds = game == "Cloudreach" ? 3.5 : 1.8,
+            DurationSeconds = 90, RoundTimerEnabled = timerEnabled, ShowPlayerTimer = true, DwellSeconds = game == "Cloudreach" ? 3.5 : 1.8,
             Difficulty = game == "Cloudreach" ? 0 : 2,
             InputMode = mode, LeftController = true, Posture = game == "Cloudreach" ? "LyingDown" : "Standing",
             CloudBoxDirection = "FromRight",
             AudioChoice = 4, AudioVolume = 0.75, AscentEnabled = false, ShowConfigurationDebug = true, CapturePoses = true,
             PlatformSpeedMultiplier = 1.7,
-            CloudRotation = false, UseCloudSpawnBoxes = true, StaggeredCloudArrivals = game != "Cloudreach",
-            CloudRandomSpeed = randomSpeed, CloudMinSpeed = 0.16, CloudMaxSpeed = 0.45,
+            CloudRotation = true, UseCloudSpawnBoxes = game != "Cloudreach", StaggeredCloudArrivals = game != "Cloudreach",
+            CloudRandomSpeed = randomSpeed, CloudMinSpeed = 0.16, CloudMaxSpeed = 0.65,
             CloudSpeed = 0.36, CloudSize = 1.75, CloudCount = 29, CloudTint = "#112233", CloudDirection = "FromTop", ShowPlayerScore = false,
             RainCloudSpeed = 1.2, RainGardenCloudSpacing = 15.5, RainSkyCloudsPerAltitude = 11,
             RainUseZoneCloudSpeed = zoneSpeed, RainZoneCloudSpeed = 0.65

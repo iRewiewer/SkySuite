@@ -19,12 +19,22 @@ internal class GameSettings
     public const int MaximumScalarTuning = 1 << 24;
     public const int MaximumCloudreachCloudCount = 512;
     public const int MaximumRainkeeperSkyDensity = 128;
+    public const int DefaultCloudCount = 64;
+    public const double DefaultCloudMinSpeed = 0.5;
+    public const double DefaultCloudMaxSpeed = 1.0;
     public const double DefaultRainZoneCloudSpeed = 0.2;
     bool? capturePoses;
     bool? staggeredCloudArrivals;
+    bool? showPlayerTimer;
 
     public double DurationSeconds { get; set; } = 180;
     public bool RoundTimerEnabled { get; set; } = true;
+    public bool ShowPlayerTimer
+    {
+        get => showPlayerTimer ?? false;
+        set => showPlayerTimer = value;
+    }
+    internal bool ReportsShowPlayerTimer => showPlayerTimer.HasValue;
     public double DwellSeconds { get; set; } = 1.5;
     public int Difficulty { get; set; }
     public int InputMode { get; set; } = 2;
@@ -43,11 +53,11 @@ internal class GameSettings
     internal bool ReportsCapturePoses => capturePoses.HasValue;
     internal bool ConfirmsCaptureOff => capturePoses is false;
     public double CloudSpeed { get; set; } = 0.12;
-    public bool CloudRandomSpeed { get; set; }
-    public double CloudMinSpeed { get; set; } = 0.08;
-    public double CloudMaxSpeed { get; set; } = 0.22;
+    public bool CloudRandomSpeed { get; set; } = true;
+    public double CloudMinSpeed { get; set; } = DefaultCloudMinSpeed;
+    public double CloudMaxSpeed { get; set; } = DefaultCloudMaxSpeed;
     public double CloudSize { get; set; } = 1;
-    public int CloudCount { get; set; } = 16;
+    public int CloudCount { get; set; } = DefaultCloudCount;
     public string CloudTint { get; set; } = "#F5F6E8";
     public string CloudDirection { get; set; } = "Both";
     string? cloudBoxDirection;
@@ -57,7 +67,7 @@ internal class GameSettings
         set => cloudBoxDirection = value;
     }
     internal bool ReportsCloudBoxDirection => cloudBoxDirection != null;
-    public bool CloudRotation { get; set; } = true;
+    public bool CloudRotation { get; set; }
     bool? useCloudSpawnBoxes;
     public bool UseCloudSpawnBoxes
     {
@@ -78,7 +88,19 @@ internal class GameSettings
     public bool RainUseZoneCloudSpeed { get; set; } = true;
     public double RainZoneCloudSpeed { get; set; } = DefaultRainZoneCloudSpeed;
 
-    public static GameSettings Default(string game) => new() { Posture = game == "Cloudreach" ? "LyingDown" : "Seated" };
+    public static GameSettings Default(string game) => new()
+    {
+        Posture = game == "Cloudreach" ? "LyingDown" : "Seated",
+        UseCloudSpawnBoxes = DefaultUseCloudSpawnBoxes(game)
+    };
+
+    static bool DefaultUseCloudSpawnBoxes(string game) => game == "Cloudreach";
+
+    internal void FillMissingProfileDefaults(string game)
+    {
+        useCloudSpawnBoxes ??= DefaultUseCloudSpawnBoxes(game);
+    }
+
     public GameSettings Copy() => (GameSettings)MemberwiseClone();
     public void Normalize(string game)
     {
@@ -91,8 +113,8 @@ internal class GameSettings
         PlatformSpeedMultiplier = NormalizeScalar(PlatformSpeedMultiplier, 0.5, 1);
         Posture = game == "Cloudreach" ? "LyingDown" : Posture == "Standing" ? "Standing" : "Seated";
         CloudSpeed = NormalizeScalar(CloudSpeed, 0.02, 0.12);
-        CloudMinSpeed = NormalizeScalar(CloudMinSpeed, 0.02, 0.08);
-        CloudMaxSpeed = NormalizeScalar(CloudMaxSpeed, 0.02, 0.22);
+        CloudMinSpeed = NormalizeScalar(CloudMinSpeed, 0.02, DefaultCloudMinSpeed);
+        CloudMaxSpeed = NormalizeScalar(CloudMaxSpeed, 0.02, DefaultCloudMaxSpeed);
         if (CloudMinSpeed > CloudMaxSpeed) (CloudMinSpeed, CloudMaxSpeed) = (CloudMaxSpeed, CloudMinSpeed);
         CloudSize = NormalizeScalar(CloudSize, 0.4, 1);
         CloudCount = Math.Clamp(CloudCount, 4, MaximumCloudreachCloudCount);
@@ -116,6 +138,7 @@ internal class GameSettings
         var values = new Dictionary<string, object>
         {
             ["durationSeconds"] = DurationSeconds, ["roundTimerEnabled"] = RoundTimerEnabled,
+            ["showPlayerTimer"] = ShowPlayerTimer,
             ["dwellSeconds"] = DwellSeconds,
             ["difficulty"] = Difficulty, ["inputMode"] = InputMode, ["leftController"] = LeftController,
             ["audioChoice"] = AudioChoice, ["audioVolume"] = AudioVolume,
@@ -239,6 +262,7 @@ internal static class LocalStore
             if (!value.Games.TryGetValue(game, out var profile) || profile == null)
                 value.Games[game] = profile = new();
             profile.Settings ??= GameSettings.Default(game);
+            profile.Settings.FillMissingProfileDefaults(game);
             profile.Settings.Normalize(game);
         }
         if (!GameLocator.Games.Contains(value.LastGame)) value.LastGame = "Cloudreach";

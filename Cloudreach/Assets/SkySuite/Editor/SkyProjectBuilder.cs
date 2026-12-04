@@ -47,8 +47,30 @@ namespace SkySuite.Editor
             Configure(title);
             if(!File.Exists(ScenePath(title)))CreateScene(title,gameType);
             CloudreachOpenXRValidation.ValidateWindows();
-            string folder="Builds/Windows";Directory.CreateDirectory(folder);
-            var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=new[]{ScenePath(title)},locationPathName=folder+"/"+title+".exe",target=BuildTarget.StandaloneWindows64,options=BuildOptions.None});
+            bool sceneryBaseline = Environment.GetEnvironmentVariable("SKYSUITE_SCENERY_BASELINE") == "1";
+            bool cleanBuild = sceneryBaseline || Environment.GetEnvironmentVariable("SKYSUITE_SCENERY_CLEAN") == "1";
+            string folder = sceneryBaseline ? "Builds/SceneryBaseline" : "Builds/Windows";
+            Directory.CreateDirectory(folder);
+            BuildReport report;
+            try
+            {
+                if (sceneryBaseline)
+                {
+                    QualitySettings.shadowDistance = 35f;
+                    QualitySettings.shadowCascades = 4;
+                }
+                report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes = new[] { ScenePath(title) },
+                    locationPathName = folder + "/" + title + ".exe",
+                    target = BuildTarget.StandaloneWindows64,
+                    options = cleanBuild ? BuildOptions.CleanBuildCache : BuildOptions.None
+                });
+            }
+            finally
+            {
+                ApplySceneryShadowDefaults();
+            }
             string evidence=Environment.GetEnvironmentVariable("SKYSUITE_SCRATCH");
             if(string.IsNullOrEmpty(evidence))evidence=Path.Combine(Path.GetDirectoryName(Application.dataPath),"Logs");
             Directory.CreateDirectory(evidence);
@@ -68,7 +90,10 @@ namespace SkySuite.Editor
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone,ScriptingImplementation.Mono2x);
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64,false);
             PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64,new[]{GraphicsDeviceType.Direct3D11});
-            QualitySettings.antiAliasing=4;QualitySettings.vSyncCount=0;QualitySettings.shadowDistance=35;QualitySettings.pixelLightCount=2;
+            QualitySettings.antiAliasing = 4;
+            QualitySettings.vSyncCount = 0;
+            ApplySceneryShadowDefaults();
+            QualitySettings.pixelLightCount = 2;
             var settings=Resources.FindObjectsOfTypeAll<PlayerSettings>().FirstOrDefault();
             if(settings){var serialized=new SerializedObject(settings);var prop=serialized.FindProperty("activeInputHandler");if(prop!=null){prop.intValue=1;serialized.ApplyModifiedPropertiesWithoutUndo();}}
             var tagManager=new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
@@ -86,6 +111,12 @@ namespace SkySuite.Editor
             var font=AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
             if(TMP_Settings.defaultFontAsset==null && !font)throw new Exception("TMP font resources are missing");
         }
+        static void ApplySceneryShadowDefaults()
+        {
+            QualitySettings.shadowDistance = 20f;
+            QualitySettings.shadowCascades = 2;
+        }
+
         static void Lighting()
         {
             var sun=new GameObject("Warm afternoon sun").AddComponent<Light>();sun.type=LightType.Directional;sun.intensity=0.85f;sun.color=new Color(1,0.94f,0.82f);sun.transform.rotation=Quaternion.Euler(45,-25,0);sun.shadows=LightShadows.Soft;

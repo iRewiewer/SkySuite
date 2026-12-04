@@ -44,6 +44,10 @@ Use **Round duration (seconds)** to set the time limit for any game. Turn off
 show elapsed time. Use **Stop round** to finish an untimed round, or complete
 the collection in Skyward.
 
+The player's time cloud is hidden by default. Turn on **Show player timer**
+to see a countdown in timed rounds or elapsed time in untimed rounds.
+Cloudreach's **Show player score** is a separate setting.
+
 Use **Reset scene** beside **Stop round** to reload the current game's
 scene in the same window and return to Ready. If a round is playing or
 paused, the game saves it first. The reset keeps the applied settings
@@ -54,6 +58,8 @@ paused. Choose **Apply settings** to send the changes. Participant code,
 motion recording, posture, and calibration stay fixed until the round
 ends. The game records applied changes in the round log.
 
+Cloudreach defaults to 64 clouds, random speeds from **0.50 to 1.00 m/s**,
+spawn boxes enabled, and facing the player disabled.
 In Cloudreach, **Staggered cloud arrivals** sends extra moving clouds
 through the resting view at intervals when no spawn boxes are present.
 Turn it off to use the original wide-sky routes.
@@ -82,9 +88,9 @@ such as `P014` and leave it blank for an unlinked round. The launcher clears
 the field when closed. Finished and interrupted round logs retain the code
 in use when the round started.
 
-Use [the round telemetry guide](.codex-docs/round-telemetry.md) to export CSVs
-or recover an interrupted log. The [thesis study plan](.codex-docs/thesis-study.md)
-explains which research questions these logs can support.
+Use [the round log exporter](Tools/Export-RoundLogs.py) to export completed or
+interrupted round journals to CSV. Run `python .\Tools\Export-RoundLogs.py --help`
+for the available options.
 
 ## Edit the scenes
 
@@ -92,7 +98,7 @@ Find placeable prefabs by category under `Assets/<Game>/Prefabs/WorldBuilding`. 
 
 Place one or more **Cloud Spawn Box** prefabs from **WorldBuilding → Clouds**
 to author where moving clouds pass. Set the entry direction in the launcher.
-[Cloud Spawn Box guide](.codex-docs/cloud-spawn-boxes.md)
+Turn on **Use cloud spawn boxes** to use the boxes placed in the scene.
 
 The main scenes already have a bed in Cloudreach and a chair in Rainkeeper and Skyward. Select the furniture under **OpenXR origin** to adjust its pose. Move the **OpenXR origin** to move the player and the furniture together. The **Main Camera** under **Tracking Space** marks the default head position.
 
@@ -100,7 +106,7 @@ The games create interactive targets and session UI at runtime. Rainkeeper's gar
 
 See the world-building guides for [Cloudreach](Cloudreach/Assets/Cloudreach/World-building.md), [Rainkeeper](Rainkeeper/Documentation/World-building.md), and [Skyward](Skyward/Documentation/World-building.md).
 
-See [project notes](.codex-docs/README.md) for scene verification and repository conventions.
+Windows builds combine selected static scenery and use shorter shadows.
 
 ## Repository contents
 
